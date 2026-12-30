@@ -12,7 +12,7 @@ x-zammad: &zammad
     ZAMMAD_FQDN: ${DOMAIN:-helpdesk.hulasgroup.com}
     ZAMMAD_HTTP_TYPE: https
     NGINX_SERVER_SCHEME: https
-    RAILS_TRUSTED_PROXIES: 127.0.0.1,::1,172.30.80.0/24
+    RAILS_TRUSTED_PROXIES: 127.0.0.1,::1,172.30.80.0/24,10.42.0.0/16
     TZ: Asia/Kathmandu
     BACKUP_TIME: "02:00"
     HOLD_DAYS: "14"
@@ -54,9 +54,9 @@ services:
 
   zammad-nginx:
     <<: *zammad
-    # Local only; the server's own nginx adds HTTPS in front.
+    # The node's address on this Docker network: the cluster's ingress reaches it, the office network does not.
     ports: !override
-      - "127.0.0.1:${HTTP_PORT:-8060}:8080"
+      - "${HTTP_BIND:-172.30.80.1}:${HTTP_PORT:-8060}:8080"
     depends_on:
       # Zammad makes its first visitor the admin, so stay closed until one exists.
       helpdesk-setup:
@@ -70,5 +70,5 @@ services:
 networks:
   default:
     ipam:
-      # Named in RAILS_TRUSTED_PROXIES. Change both if this range is already in use.
-      config: [{ subnet: 172.30.80.0/24 }]
+      # Also named in RAILS_TRUSTED_PROXIES, the port above and helpdesk.k8s.yaml.
+      config: [{ subnet: 172.30.80.0/24, gateway: 172.30.80.1 }]

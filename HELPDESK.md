@@ -7,32 +7,40 @@ It runs the official Zammad image, so code changes in this repository do not aff
 
 The server needs Docker with Compose 2.24.4 or newer, and about 4 GB of free memory.
 
-1. Point a DNS A record for `helpdesk.hulasgroup.com` at the server.
-2. In the cloned folder, start everything. The first start takes several minutes.
+The server also runs RKE2, whose ingress-nginx serves ports 80 and 443. It passes
+`helpdesk.hulasgroup.com` on to Zammad, which runs in Docker beside the cluster.
+
+1. In the cloned folder, start everything. The first start takes several minutes.
 
    ```sh
    docker compose up -d
+   curl -I http://172.30.80.1:8060
    ```
 
-3. Read the admin login, then change the password after you sign in.
+2. Read the admin login, then change the password after you sign in.
 
    ```sh
    docker compose logs helpdesk-setup
    ```
 
-4. Add the site to the server's nginx, then get the certificate.
+3. Get the certificate. The name points to a private address, so certbot has to check a DNS record:
+   add the TXT record it shows in Bluehost, wait a few minutes, then press Enter.
 
    ```sh
-   sudo cp helpdesk.nginx.conf /etc/nginx/sites-available/helpdesk
-   sudo ln -s /etc/nginx/sites-available/helpdesk /etc/nginx/sites-enabled/
-   sudo nginx -t && sudo systemctl reload nginx
-   sudo certbot --nginx -d helpdesk.hulasgroup.com
+   certbot certonly --manual --preferred-challenges dns -d helpdesk.hulasgroup.com
    ```
 
-Zammad listens on `127.0.0.1:8060`, so only the server itself can reach it directly.
+4. Publish the site.
 
-For another domain, port or admin address, set `DOMAIN`, `HTTP_PORT` or `ADMIN_EMAIL` in a `.env`
-file before the first start, and edit `helpdesk.nginx.conf` to match.
+   ```sh
+   kubectl apply -f helpdesk.k8s.yaml
+   kubectl -n helpdesk create secret tls helpdesk-tls \
+     --cert=/etc/letsencrypt/live/helpdesk.hulasgroup.com/fullchain.pem \
+     --key=/etc/letsencrypt/live/helpdesk.hulasgroup.com/privkey.pem
+   ```
+
+This certificate does not renew by itself. Before it expires, repeat step 3, run
+`kubectl -n helpdesk delete secret helpdesk-tls`, and create it again as in step 4.
 
 ## Connect the support mailbox (Microsoft 365)
 
