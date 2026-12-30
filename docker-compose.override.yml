@@ -1,0 +1,74 @@
+# Hulas settings. Docker merges this with the official docker-compose.yml by itself.
+name: hulas-helpdesk-prod
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+
+x-zammad: &zammad
+  logging: *logging
+  environment: &environment
+    # Used on the first start only. Later, change it in Zammad: Admin > System > Base.
+    ZAMMAD_FQDN: ${DOMAIN:-helpdesk.hulasgroup.com}
+    ZAMMAD_HTTP_TYPE: https
+    NGINX_SERVER_SCHEME: https
+    RAILS_TRUSTED_PROXIES: 127.0.0.1,::1,172.30.80.0/24
+    TZ: Asia/Kathmandu
+    BACKUP_TIME: "02:00"
+    HOLD_DAYS: "14"
+
+services:
+  zammad-init: { <<: *zammad }
+  zammad-scheduler: { <<: *zammad }
+  zammad-websocket: { <<: *zammad }
+  zammad-backup: { <<: *zammad }
+  zammad-railsserver:
+    <<: *zammad
+    healthcheck:
+      # The first start creates the whole database; allow for a slow server.
+      start_period: 900s
+
+  # Creates the admin once and prints the password to its log.
+  helpdesk-setup:
+    image: ${IMAGE_REPO:-ghcr.io/zammad/zammad}:${VERSION:-7.3.1-0066}
+    command: ["bundle", "exec", "rails", "r", "/setup/create_admin.rb"]
+    restart: on-failure
+    logging: *logging
+    environment:
+      <<: *environment
+      MEMCACHE_SERVERS: zammad-memcached:11211
+      REDIS_URL: redis://zammad-redis:6379
+      POSTGRESQL_HOST: zammad-postgresql
+      POSTGRESQL_PORT: "5432"
+      POSTGRESQL_DB: ${POSTGRES_DB:-zammad_production}
+      POSTGRESQL_USER: ${POSTGRES_USER:-zammad}
+      POSTGRESQL_PASS: ${POSTGRES_PASS:-zammad}
+      POSTGRESQL_OPTIONS: "?pool=50"
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@hulasgroup.com}
+    volumes:
+      - ./create_admin.rb:/setup/create_admin.rb:ro
+      - zammad-storage:/opt/zammad/storage
+    depends_on:
+      zammad-railsserver:
+        condition: service_healthy
+
+  zammad-nginx:
+    <<: *zammad
+    # Local only; the server's own nginx adds HTTPS in front.
+    ports: !override
+      - "127.0.0.1:${HTTP_PORT:-8060}:8080"
+    depends_on:
+      # Zammad makes its first visitor the admin, so stay closed until one exists.
+      helpdesk-setup:
+        condition: service_completed_successfully
+
+  zammad-postgresql: { logging: *logging }
+  zammad-redis: { logging: *logging }
+  zammad-memcached: { logging: *logging }
+  zammad-elasticsearch: { logging: *logging }
+
+networks:
+  default:
+    ipam:
+      # Named in RAILS_TRUSTED_PROXIES. Change both if this range is already in use.
+      config: [{ subnet: 172.30.80.0/24 }]
