@@ -1,0 +1,44 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: backups, namespace: helpdesk }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 20Gi } }
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata: { name: backup, namespace: helpdesk }
+spec:
+  schedule: "0 2 * * *"
+  timeZone: Asia/Kathmandu
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      template:
+        spec:
+          restartPolicy: Never
+          enableServiceLinks: false
+          automountServiceAccountToken: false
+          securityContext: { seccompProfile: { type: RuntimeDefault } }
+          containers:
+            - name: backup
+              image: ghcr.io/zammad/zammad:7.3.1-0066
+              args: [zammad-backup]
+              securityContext: { runAsUser: 0 }
+              envFrom: [{ configMapRef: { name: zammad-env } }]
+              env:
+                - { name: BACKUP_ONCE, value: "true" }
+                - { name: HOLD_DAYS, value: "14" }
+                - name: POSTGRESQL_PASS
+                  valueFrom: { secretKeyRef: { name: helpdesk-secrets, key: db-password } }
+              resources:
+                requests: { cpu: 50m, memory: 256Mi }
+                limits: { memory: 1Gi }
+              volumeMounts:
+                - { name: storage, mountPath: /opt/zammad/storage }
+                - { name: backups, mountPath: /var/tmp/zammad }
+          volumes:
+            - { name: storage, persistentVolumeClaim: { claimName: storage } }
+            - { name: backups, persistentVolumeClaim: { claimName: backups } }

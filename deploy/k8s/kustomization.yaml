@@ -1,0 +1,23 @@
+# Hulas helpdesk (Zammad) on RKE2: kubectl apply -k deploy/k8s
+# Install steps: deploy/README.md
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: helpdesk
+resources:
+  - namespace.yaml
+  - config.yaml
+  - postgres.yaml
+  - redis.yaml
+  - memcached.yaml
+  - zammad.yaml
+  - ingress.yaml
+  - network.yaml
+  - backup.yaml
+configMapGenerator:
+  - name: zammad-setup
+    files: [create_admin.rb]
+generatorOptions: { disableNameSuffixHash: true }
+images:
+  # The one place to change Zammad's version.
+  - name: ghcr.io/zammad/zammad
+    newTag: 7.3.1-0066

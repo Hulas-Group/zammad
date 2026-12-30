@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: memcached, namespace: helpdesk }
+spec:
+  selector: { matchLabels: { app: memcached } }
+  template:
+    metadata: { labels: { app: memcached } }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { seccompProfile: { type: RuntimeDefault } }
+      containers:
+        - name: memcached
+          image: memcached:1.6.47-alpine
+          args: [-m, "64"]
+          readinessProbe: { tcpSocket: { port: 11211 } }
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: memcached, namespace: helpdesk }
+spec:
+  selector: { app: memcached }
+  ports: [{ port: 11211 }]

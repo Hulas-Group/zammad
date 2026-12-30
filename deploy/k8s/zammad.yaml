@@ -1,0 +1,113 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: storage, namespace: helpdesk }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 20Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: zammad, namespace: helpdesk }
+spec:
+  # The first start creates the whole database.
+  progressDeadlineSeconds: 1800
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: zammad } }
+  template:
+    metadata: { labels: { app: zammad } }
+    spec:
+      # Service links would overwrite Zammad's own *_PORT settings.
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      initContainers:
+        - name: init
+          image: &image ghcr.io/zammad/zammad:7.3.1-0066
+          args: [zammad-init]
+          securityContext: { runAsUser: 0 }
+          envFrom: &envFrom [{ configMapRef: { name: zammad-env } }]
+          env: &env
+            - name: POSTGRESQL_PASS
+              valueFrom: { secretKeyRef: { name: helpdesk-secrets, key: db-password } }
+          volumeMounts: &mounts
+            - { name: storage, mountPath: /opt/zammad/storage }
+            - { name: backups, mountPath: /var/tmp/zammad, readOnly: true }
+        # Before the site opens, because Zammad makes its first visitor the admin.
+        - name: create-admin
+          image: *image
+          args: [bundle, exec, rails, r, /setup/create_admin.rb]
+          envFrom: *envFrom
+          env:
+            - name: POSTGRESQL_PASS
+              valueFrom: { secretKeyRef: { name: helpdesk-secrets, key: db-password } }
+            - name: ADMIN_EMAIL
+              valueFrom: { secretKeyRef: { name: helpdesk-secrets, key: admin-email } }
+            - name: ADMIN_PASSWORD
+              valueFrom: { secretKeyRef: { name: helpdesk-secrets, key: admin-password } }
+          volumeMounts:
+            - { name: storage, mountPath: /opt/zammad/storage }
+            - { name: setup, mountPath: /setup, readOnly: true }
+      containers:
+        - name: rails
+          image: *image
+          args: [zammad-railsserver]
+          envFrom: *envFrom
+          env: *env
+          startupProbe:
+            httpGet: { path: /, port: 3000 }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: { path: /, port: 3000 }
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests: { cpu: 200m, memory: 512Mi }
+            limits: { memory: 1536Mi }
+          volumeMounts: *mounts
+        - name: scheduler
+          image: *image
+          args: [zammad-scheduler]
+          envFrom: *envFrom
+          env: *env
+          resources:
+            requests: { cpu: 100m, memory: 512Mi }
+            limits: { memory: 1536Mi }
+          volumeMounts: *mounts
+        - name: websocket
+          image: *image
+          args: [zammad-websocket]
+          envFrom: *envFrom
+          env: *env
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { memory: 768Mi }
+          volumeMounts: *mounts
+        - name: nginx
+          image: *image
+          args: [zammad-nginx]
+          envFrom: *envFrom
+          env: *env
+          ports: [{ containerPort: 8080 }]
+          readinessProbe:
+            httpGet: { path: /, port: 8080 }
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: 20m, memory: 32Mi }
+            limits: { memory: 128Mi }
+          volumeMounts: *mounts
+      volumes:
+        - { name: storage, persistentVolumeClaim: { claimName: storage } }
+        - { name: backups, persistentVolumeClaim: { claimName: backups } }
+        - { name: setup, configMap: { name: zammad-setup } }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: helpdesk, namespace: helpdesk }
+spec:
+  selector: { app: zammad }
+  ports: [{ port: 8080 }]
