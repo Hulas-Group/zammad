@@ -25,10 +25,14 @@ configMapGenerator:
       - addon/hulas_routes.rb
       - addon/hulas_initializer.rb
       - addon/hulas_auto_assign.rb
+      - addon/hulas_mail.rb
+      - addon/hulas_reports.rb
+      - addon/hulas_solved_controller.rb
   - name: zammad-addon-web
     files:
       - addon/web/hulas.js
       - addon/web/hulas.css
+      - addon/web/solved.css
       - addon/web/hulas-mark.png
       - addon/web/hulas-icon.png
       - addon/web/hulas-logo.png
