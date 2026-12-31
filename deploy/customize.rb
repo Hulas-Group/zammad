@@ -7,6 +7,29 @@ UserInfo.current_user_id = 1
 agent    = Role.find_by!(name: 'Agent')
 customer = Role.find_by!(name: 'Customer')
 
+group = Group.find_by!(name: 'IT Support')
+agent.update!(note: 'IT staff: work on all tickets of IT Support.')
+customer.update!(note: 'Hulas staff: ask for help and see only their own tickets.')
+# Access comes from the role, so a new IT person only needs the role Agent.
+agent.group_names_access_map = agent.group_names_access_map.merge(group.name => 'full')
+
+domain  = 'hulasgroup.com'
+# Staff must not see each other's tickets. Newer Zammad versions renamed this setting.
+private_tickets = Organization.column_names.include?('shared') ? { shared: false } : { sharing_mode: 'none' }
+company = Organization.find_or_initialize_by(name: 'Hulas Group')
+company.update!(domain: domain, domain_assignment: true, active: true, **private_tickets,
+                note: 'Everyone with a Hulas email address.', created_by_id: 1, updated_by_id: 1)
+User.where(organization_id: nil).where('LOWER(email) LIKE ?', "%@#{domain}").find_each { |user| user.update!(organization: company) }
+
+it_staff = %w[krishna utshav].index_with { |name| User.where(active: true).order(:id).find_by('LOWER(login) LIKE ?', "#{name}.%@#{domain}") }
+it_staff.each do |name, user|
+  if user
+    user.update!(roles: (user.roles.to_a - [customer]) | [agent])
+  else
+    puts "No active account for #{name}. Add it under Users, then run this again."
+  end
+end
+
 def field(name, display, position, options, screens)
   ObjectManager::Attribute.add(
     force: true, object: 'Ticket', name: name, display: display, data_type: 'select',
@@ -67,15 +90,12 @@ save(Trigger, 'Hulas: high priority when stuck', {
        })
 end
 
-sap_person = User.with_permissions('ticket.agent').find_by(firstname: 'Utshav', active: true)
-if sap_person
+if it_staff['utshav']
   save(Trigger, 'Hulas: SAP tickets to Utshav', {
          **rule,
          condition: { **created, 'ticket.help_topic' => { 'operator' => 'is', 'value' => ['sap'] } },
-         perform:   { 'ticket.owner_id' => { 'pre_condition' => 'specific', 'value' => sap_person.id.to_s } },
+         perform:   { 'ticket.owner_id' => { 'pre_condition' => 'specific', 'value' => it_staff['utshav'].id.to_s } },
        })
-else
-  puts 'No active IT person named Utshav: SAP tickets go to the least busy person.'
 end
 
 reply = Trigger.find_by(name: 'auto reply (on new tickets)')
@@ -124,7 +144,7 @@ list = lambda do |name, link, prio, condition, columns = %w[title customer help_
   overview = Overview.find_by(link: link) || Overview.new(link: link)
   overview.update!(
     name: name, prio: prio, role_ids: [agent.id], condition: condition, active: true, created_by_id: 1, updated_by_id: 1,
-    order: { 'by' => 'created_at', 'direction' => 'ASC' },
+    order: { 'by' => 'created_at', 'direction' => 'DESC' },
     view: { 's' => columns, 'view_mode_default' => 's' }
   )
 end
@@ -153,6 +173,5 @@ Setting.set('session_timeout', %w[default admin ticket.agent ticket.customer].in
 Setting.set('user_create_account', false)
 Setting.set('api_password_access', false)
 Setting.set('two_factor_authentication_method_authenticator_app', true)
-Setting.set('two_factor_authentication_enforce_role_ids', [Role.find_by!(name: 'Admin').id])
 
 puts 'Done. Restart Zammad to load the new form fields.'
