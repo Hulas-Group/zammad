@@ -517,6 +517,45 @@
   color: var(--hd-ink);
 }
 
+.hd-filters.hd-list-filters {
+  margin: 0 0 14px;
+}
+
+.hd-list-filters .hd-segment b {
+  margin-left: 4px;
+  font-weight: 500;
+  opacity: 0.7;
+}
+
+.hd-list-filters .is-set {
+  border-color: var(--hulas-action);
+}
+
+.hd-clear {
+  padding: 6px 4px;
+  border: 0;
+  color: var(--hd-accent-text);
+  background: none;
+}
+
+.hd-clear:hover {
+  text-decoration: underline;
+}
+
+.hd-count {
+  margin-left: auto;
+  color: var(--hd-muted);
+  font-size: 13px;
+}
+
+.hd-none {
+  display: none;
+  margin: 0;
+  padding: 40px 0;
+  color: var(--hd-muted);
+  text-align: center;
+}
+
 /* Ticket page */
 
 .ticketZoom .ticketZoom-controls {

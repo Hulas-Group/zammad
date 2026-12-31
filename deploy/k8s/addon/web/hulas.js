@@ -1,6 +1,8 @@
 // Copyright (C) 2012-2026 Zammad Foundation, https://zammad-foundation.org/
 
-// Hulas dashboard and ticket buttons, on top of Zammad's own interface.
+// Hulas dashboard, ticket filters and ticket buttons, on top of Zammad's own interface.
+// This file runs before Zammad defines `__`, and its texts are not in the translation catalog.
+/* eslint-disable zammad/zammad-detect-translatable-string */
 ;(function () {
   'use strict'
 
@@ -39,7 +41,7 @@
 
   function duration(minutes) {
     if (minutes === null || minutes === undefined) return '–'
-    if (minutes < 1) return __('Under 1 min')
+    if (minutes < 1) return 'Under 1 min'
     if (minutes < 60) return minutes + ' min'
     if (minutes < 60 * 24) return trim(minutes / 60) + ' h'
     var days = trim(minutes / 60 / 24)
@@ -106,7 +108,7 @@
   }
 
   Dashboard.prototype.frame = function () {
-    var presets = PRESETS.concat([{ key: 'custom', label: __('Choose dates') }])
+    var presets = PRESETS.concat([{ key: 'custom', label: 'Choose dates' }])
       .map(function (preset) {
         return (
           '<button type="button" class="hd-segment" data-preset="' +
@@ -178,7 +180,7 @@
     this.onTicket = _.debounce(function () {
       if (self.el.is(':visible')) self.load()
     }, 1500)
-    App.Event.bind(__('Ticket:create Ticket:update'), this.onTicket, 'hulas-dashboard')
+    App.Event.bind('Ticket:create Ticket:update', this.onTicket, 'hulas-dashboard')
   }
 
   Dashboard.prototype.release = function () {
@@ -234,7 +236,7 @@
         self.el
           .find('.hd-updated')
           .addClass('is-error')
-          .text(detail || __('Could not load the numbers. Trying again in a minute.'))
+          .text(detail || 'Could not load the numbers. Trying again in a minute.')
       },
     })
   }
@@ -245,8 +247,8 @@
       ? { filter: focused.data('filter'), value: focused.data('value') }
       : null
 
-    this.fillSelect('priority_id', __('All severities'), data.options.severity)
-    this.fillSelect('help_topic', __('All topics'), data.options.topics)
+    this.fillSelect('priority_id', 'All severities', data.options.severity)
+    this.fillSelect('help_topic', 'All topics', data.options.topics)
     this.data = data
 
     this.el
@@ -261,8 +263,8 @@
           '</div>' +
           '<div class="hd-side">' +
           this.bars('Severity', data.severity, 'priority_id', 'hd-bars--severity') +
-          this.bars(__('Help topic'), data.topics, 'help_topic') +
-          this.bars(__('Part of SAP'), data.areas) +
+          this.bars('Help topic', data.topics, 'help_topic') +
+          this.bars('Part of SAP', data.areas) +
           this.team(data.team) +
           '</div></div>',
       )
@@ -270,7 +272,7 @@
     this.el
       .find('.hd-updated')
       .removeClass('is-error')
-      .text(__('Updated ') + pad(now.getHours()) + ':' + pad(now.getMinutes()))
+      .text('Updated ' + pad(now.getHours()) + ':' + pad(now.getMinutes()))
 
     if (restore && restore.filter) {
       this.el
@@ -301,10 +303,10 @@
   Dashboard.prototype.now = function (now) {
     var items = [
       { value: now.open, label: 'Open', href: '#ticket/view/all_open' },
-      { value: now.unassigned, label: __('Not assigned'), href: '#ticket/view/all_unassigned' },
-      { value: now.stuck, label: __("Can't work"), alert: now.stuck > 0 },
+      { value: now.unassigned, label: 'Not assigned', href: '#ticket/view/all_unassigned' },
+      { value: now.stuck, label: "Can't work", alert: now.stuck > 0 },
       { value: now.mine, label: 'Mine', href: '#ticket/view/my_assigned' },
-      { value: now.oldest_at ? age(now.oldest_at) : '–', label: __('Oldest open') },
+      { value: now.oldest_at ? age(now.oldest_at) : '–', label: 'Oldest open' },
     ]
 
     return (
@@ -341,12 +343,12 @@
       { label: 'New', value: current.created, key: 'created', before: previous.created },
       { label: 'Solved', value: current.solved, key: 'solved', before: previous.solved },
       {
-        label: __('Typical first reply'),
+        label: 'Typical first reply',
         value: duration(current.reply_minutes),
         before: duration(previous.reply_minutes),
       },
       {
-        label: __('Typical time to solve'),
+        label: 'Typical time to solve',
         value: duration(current.solve_minutes),
         before: duration(previous.solve_minutes),
       },
@@ -404,8 +406,7 @@
 
     var slots = buckets
       .map(function (bucket, index) {
-        var label =
-          (series.unit === 'week' ? __('Week of ') : '') + bucketLabel(bucket.at, series.unit)
+        var label = (series.unit === 'week' ? 'Week of ' : '') + bucketLabel(bucket.at, series.unit)
         return (
           '<div class="hd-slot" tabindex="0" role="img" data-index="' +
           index +
@@ -442,7 +443,7 @@
     var plot = this.el.find('.hd-plot')
     tip.html(
       '<span>' +
-        esc((series.unit === 'week' ? __('Week of ') : '') + bucketLabel(bucket.at, series.unit)) +
+        esc((series.unit === 'week' ? 'Week of ' : '') + bucketLabel(bucket.at, series.unit)) +
         '</span>' +
         '<div><i class="hd-key hd-key--created"></i><strong>' +
         bucket.created +
@@ -593,11 +594,11 @@
         self.load()
       },
       error: function () {
-        button.prop('disabled', false).text(__('Take it'))
+        button.prop('disabled', false).text('Take it')
         self.el
           .find('.hd-updated')
           .addClass('is-error')
-          .text(__('Could not take the ticket. Please try again.'))
+          .text('Could not take the ticket. Please try again.')
       },
     })
   }
@@ -617,7 +618,7 @@
 
   var STEPS = [
     { key: 'new', label: 'New' },
-    { key: 'open', label: __('In progress') },
+    { key: 'open', label: 'In progress' },
     { key: 'pending', label: 'Waiting' },
     { key: 'closed', label: 'Solved' },
   ]
@@ -662,17 +663,17 @@
     var mine = ticket.owner_id === App.Session.get('id')
     var customer = App.User.findNative(ticket.customer_id)
     var source = App.TicketArticleType.findNative(ticket.create_article_type_id)
-    var sources = { email: 'Email', web: __('Web form'), phone: 'Phone', note: 'Note' }
+    var sources = { email: 'Email', web: 'Web form', phone: 'Phone', note: 'Note' }
     var rows = [
-      [__('Requested by'), customer && customer.displayName()],
+      ['Requested by', customer && customer.displayName()],
       ['Email', customer && customer.email],
       ['Phone', customer && (customer.phone || customer.mobile)],
-      [__('Help topic'), optionLabel('help_topic', ticket.help_topic)],
-      [__('Part of SAP'), optionLabel('sap_area', ticket.sap_area)],
-      [__('Can still work'), optionLabel('can_work', ticket.can_work)],
+      ['Help topic', optionLabel('help_topic', ticket.help_topic)],
+      ['Part of SAP', optionLabel('sap_area', ticket.sap_area)],
+      ['Can still work', optionLabel('can_work', ticket.can_work)],
       ['Created', App.i18n.translateTimestamp(ticket.created_at)],
-      [__('Last change'), App.i18n.translateTimestamp(ticket.updated_at)],
-      [__('Came in by'), source && (sources[source.name] || source.name)],
+      ['Last change', App.i18n.translateTimestamp(ticket.updated_at)],
+      ['Came in by', source && (sources[source.name] || source.name)],
     ]
     if (!agent) rows = rows.slice(3, 8)
 
@@ -681,7 +682,7 @@
       esc(data.number) +
       '</span>' +
       (agent ? chip(data.severity, data.severity.toLowerCase()) : '') +
-      (data.stuck ? chip(__("Can't work"), 'stuck') : '') +
+      (data.stuck ? chip("Can't work", 'stuck') : '') +
       '<span class="hd-owner"><span>Assigned to <b>' +
       esc(owner ? owner.displayName() : 'nobody yet') +
       '</b></span>' +
@@ -709,7 +710,231 @@
     )
   }
 
+  var QUICK = [
+    { key: '', label: 'All' },
+    { key: 'mine', label: 'Mine' },
+    { key: 'unassigned', label: 'Not assigned' },
+    { key: 'stuck', label: "Can't work" },
+    { key: 'high', label: 'High' },
+  ]
+  var SELECTS = [
+    { name: 'topic', label: 'All topics' },
+    { name: 'severity', label: 'All severities' },
+    { name: 'step', label: 'All states' },
+    { name: 'owner', label: 'Everyone' },
+    { name: 'days', label: 'Any date' },
+  ]
+  var EMPTY = { quick: '', text: '', topic: '', severity: '', step: '', owner: '', days: '' }
+  var DATES = { 1: 'Today', 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 90 days' }
+
+  function severityOf(ticket) {
+    var priority = App.TicketPriority.findNative(ticket.priority_id)
+    return priority ? priority.name.replace(/^\d+\s+/, '') : ''
+  }
+
+  var QUICK_TESTS = {
+    mine: function (ticket) {
+      return ticket.owner_id === App.Session.get('id')
+    },
+    unassigned: function (ticket) {
+      return !ticket.owner_id || ticket.owner_id === 1
+    },
+    stuck: function (ticket) {
+      return ticket.can_work === 'no'
+    },
+    high: function (ticket) {
+      return severityOf(ticket) === 'high'
+    },
+  }
+
+  function matches(ticket, filter) {
+    if (filter.quick && !QUICK_TESTS[filter.quick](ticket)) return false
+    if (filter.topic && ticket.help_topic !== filter.topic) return false
+    if (filter.severity && severityOf(ticket) !== filter.severity) return false
+    if (filter.step && stepOf(ticket) !== filter.step) return false
+    if (filter.owner && String(ticket.owner_id || 1) !== filter.owner) return false
+    if (filter.days && isoDate(new Date(ticket.created_at)) < daysAgo(filter.days - 1)) return false
+    if (!filter.text) return true
+
+    var customer = App.User.findNative(ticket.customer_id)
+    var text = [ticket.number, ticket.title, customer && customer.displayName()].join(' ')
+    return text.toLowerCase().indexOf(filter.text.trim().toLowerCase()) !== -1
+  }
+
+  function filterChoices(name, tickets) {
+    if (name === 'days') return DATES
+    var choices = {}
+    tickets.forEach(function (ticket) {
+      if (name === 'topic' && ticket.help_topic) {
+        choices[ticket.help_topic] = optionLabel('help_topic', ticket.help_topic)
+      }
+      if (name === 'severity') {
+        var severity = severityOf(ticket)
+        choices[severity] = severity.charAt(0).toUpperCase() + severity.slice(1)
+      }
+      if (name === 'step')
+        choices[stepOf(ticket)] = _.findWhere(STEPS, { key: stepOf(ticket) }).label
+      if (name === 'owner') {
+        var owner = ticket.owner_id > 1 && App.User.findNative(ticket.owner_id)
+        choices[ticket.owner_id || 1] = owner ? owner.displayName() : 'Not assigned'
+      }
+    })
+    return choices
+  }
+
+  // A filter bar above the ticket lists. It narrows the tickets the list has loaded.
+  function installListFilters() {
+    var Table = App.TicketOverviewTable.prototype
+    var { render, updateTable } = Table
+
+    function loaded(data) {
+      return data.tickets
+        .map(function (row) {
+          return App.Ticket.findNative(row.id)
+        })
+        .filter(Boolean)
+    }
+
+    function narrowed(self, data) {
+      var ids = {}
+      loaded(data).forEach(function (ticket) {
+        if (matches(ticket, self.hulasFilter)) ids[ticket.id] = true
+      })
+      return $.extend({}, data, {
+        tickets: data.tickets.filter(function (row) {
+          return ids[row.id]
+        }),
+      })
+    }
+
+    function refresh(self) {
+      var bar = self.el.find('.hd-list-filters')
+      if (!bar.length) return
+      var filter = self.hulasFilter
+      var tickets = loaded(self.hulasData)
+      var shown = narrowed(self, self.hulasData).tickets.length
+
+      bar.find('[data-quick]').each(function () {
+        var key = $(this).data('quick')
+        var count = key ? tickets.filter(QUICK_TESTS[key]).length : tickets.length
+        $(this)
+          .toggleClass('is-active', filter.quick === key)
+          .attr('aria-pressed', String(filter.quick === key))
+          .find('b')
+          .text(count)
+      })
+      SELECTS.forEach(function (item) {
+        var choices = filterChoices(item.name, tickets)
+        var value = filter[item.name]
+        if (value && !choices[value]) {
+          choices[value] = bar.find('[name=' + item.name + '] option:selected').text()
+        }
+        var options = _.map(choices, function (label, key) {
+          return '<option value="' + esc(key) + '">' + esc(label) + '</option>'
+        })
+        bar
+          .find('[name=' + item.name + ']')
+          .html('<option value="">' + item.label + '</option>' + options.join(''))
+          .val(value)
+          .toggleClass('is-set', Boolean(value))
+      })
+      bar.find('.hd-count').text('Showing ' + shown + ' of ' + plural(tickets.length, 'ticket'))
+      bar.find('.hd-clear').toggle(_.some(filter))
+      self.el.find('.hd-none').toggle(shown === 0)
+    }
+
+    function apply(self) {
+      // Hidden tickets must not stay selected for a change to several tickets at once.
+      self.el
+        .find('input[name="bulk"]:checked, input[name="bulk_all"]:checked')
+        .prop('checked', false)
+      if (self.bulkForm) self.bulkForm.hide()
+      if (self.table) updateTable.call(self, narrowed(self, self.hulasData))
+      refresh(self)
+    }
+
+    function addBar(self) {
+      var bar = $(
+        '<form class="hd-filters hd-list-filters" aria-label="Filter tickets"><div class="hd-segments" role="group" aria-label="Quick filters">' +
+          QUICK.map(function (item) {
+            return (
+              '<button type="button" class="hd-segment" data-quick="' +
+              item.key +
+              '">' +
+              item.label +
+              ' <b></b></button>'
+            )
+          }).join('') +
+          '</div><label class="hd-select"><span class="hd-sr">Find in this list</span><input type="search" name="text" placeholder="Number, title or name" autocomplete="off"></label>' +
+          SELECTS.map(function (item) {
+            return (
+              '<label class="hd-select"><span class="hd-sr">' +
+              item.label +
+              '</span><select name="' +
+              item.name +
+              '"></select></label>'
+            )
+          }).join('') +
+          '<button type="button" class="hd-clear">Clear filters</button><span class="hd-count" role="status"></span></form>',
+      )
+      bar.find('[name=text]').val(self.hulasFilter.text)
+      bar.on('submit', function (e) {
+        e.preventDefault()
+      })
+      bar.on('click', '[data-quick]', function () {
+        self.hulasFilter.quick = $(this).data('quick')
+        apply(self)
+      })
+      bar.on('change', 'select', function () {
+        self.hulasFilter[this.name] = $(this).val()
+        apply(self)
+      })
+      bar.on(
+        'input',
+        '[name=text]',
+        _.debounce(function () {
+          self.hulasFilter.text = $(this).val()
+          apply(self)
+        }, 150),
+      )
+      bar.on('click', '.hd-clear', function () {
+        self.hulasFilter = $.extend({}, EMPTY)
+        bar.find('[name=text]').val('').trigger('focus')
+        apply(self)
+      })
+      self.el.find('.page-header').first().after(bar)
+      self.el
+        .find('.table-overview')
+        .after('<p class="hd-none">No tickets match these filters.</p>')
+    }
+
+    Table.render = function (data) {
+      data = data || (this.view && App.OverviewListCollection.get(this.view))
+      if (!data || !data.tickets || !this.permissionCheck('ticket.agent')) {
+        return render.call(this, data)
+      }
+      if (this.hulasView !== this.view) this.hulasFilter = $.extend({}, EMPTY)
+      this.hulasView = this.view
+      this.hulasData = data
+      var result = render.call(this, narrowed(this, data))
+      addBar(this)
+      refresh(this)
+      return result
+    }
+    Table.updateTable = function (data) {
+      if (!this.table || !this.hulasData || !data || !data.tickets) {
+        return updateTable.apply(this, arguments)
+      }
+      this.hulasData = data
+      var result = updateTable.call(this, narrowed(this, data))
+      refresh(this)
+      return result
+    }
+  }
+
   function install() {
+    if (App.TicketOverviewTable) installListFilters()
+
     App.Dashboard.prototype.render = function () {
       if (this.hulas) this.hulas.release()
       if (!App.Config.get('dashboard')) {
@@ -748,7 +973,7 @@
             .after($('<span class="hd-name"></span>').text(App.Config.get('product_name')))
           this.el
             .find('#global-search')
-            .attr({ placeholder: __('Search tickets'), 'aria-label': __('Search tickets') })
+            .attr({ placeholder: 'Search tickets', 'aria-label': 'Search tickets' })
         }
         if (
           !this.el.find('.hd-tickets').length &&
@@ -764,7 +989,7 @@
         var user = App.User.current()
         if (user) {
           var role = 'Employee'
-          if (this.permissionCheck('ticket.agent')) role = __('IT support')
+          if (this.permissionCheck('ticket.agent')) role = 'IT support'
           if (this.permissionCheck('admin')) role = 'Administrator'
           $('<span class="hd-account"></span>')
             .append($('<b></b>').text(user.displayName()), $('<small></small>').text(role))
@@ -778,8 +1003,17 @@
       delete personal.admin_docs
       delete personal.agent_docs
       delete personal.KeyboardShortcuts
-      personal.Profile.name = __('My settings')
-      App.Config.get('TicketOverview', 'NavBar').name = __('Ticket Overviews')
+      personal.Profile.name = 'My settings'
+      // Labelled rows in the side menu keep system settings apart from the account button.
+      App.Config.set('Reporting', $.extend(personal.Reporting, { class: 'report' }), 'NavBar')
+      App.Config.set(
+        'Admin',
+        $.extend(personal.Admin, { name: 'System settings', class: 'cog' }),
+        'NavBar',
+      )
+      delete personal.Reporting
+      delete personal.Admin
+      App.Config.get('TicketOverview', 'NavBar').name = 'Ticket Overviews'
     }
 
     // The side list shows each ticket as a small card.
@@ -814,7 +1048,7 @@
             esc(card.title) +
             '</span><span class="hd-card-line">' +
             (card.agent ? chip(card.severity, card.severity.toLowerCase()) : '') +
-            (card.stuck ? chip(__("Can't work"), 'stuck') : '') +
+            (card.stuck ? chip("Can't work", 'stuck') : '') +
             '<span>' +
             esc(card.topic) +
             '</span></span></span>',
@@ -856,7 +1090,7 @@
       return 'light'
     }
 
-    var BUTTONS = [__('Take it'), __('Waiting for user'), 'Solved']
+    var BUTTONS = ['Take it', 'Waiting for user', 'Solved']
     var Bar = App.TicketZoomAttributeBar
     if (Bar) {
       var renderBar = Bar.prototype.render
@@ -879,7 +1113,7 @@
             return item.name === name
           })
           if (!macro) return
-          if (closed && name !== __('Take it')) return
+          if (closed && name !== 'Take it') return
           $('<button type="button" class="btn"></button>')
             .attr('data-action', name)
             .text(name)
