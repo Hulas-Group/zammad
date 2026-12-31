@@ -62,20 +62,48 @@ Decide what should happen to mail already in the mailbox before you connect it.
 
 Under Admin > Users, add each person with the role Agent. The role gives Full access to IT Support, so
 leave the group table empty. `deploy/customize.rb` gives Krishna and Utshav this role if their accounts exist.
-Agents get a mail for every new ticket by default. For mails about replies on other people's
+The assigned person gets a mail for a new ticket, an answer, a reminder and an overdue ticket. For mails about replies on other people's
 tickets too, each person changes their own notification settings in their profile.
+
+## Emails, reminders and reports
+
+The add-on sends all emails from the support mailbox, also those to IT staff and password emails.
+Automatic emails are replies in the conversation the person started, with the ticket number, the status,
+the owner and a link. The ticket number is not in the subject, because that would start a new
+conversation. Answers are matched by the conversation or by the number in the quoted text.
+
+| What | When | Change it in Zammad under |
+| --- | --- | --- |
+| Received, in progress, waiting, solved | On each change, to the person who asked | Trigger (reset by `customize.rb`) |
+| "Was this solved?" | With the solved email. "No" opens the ticket again | |
+| Reminder to the person who asked | When the waiting time ends, then every 3 days, up to 2 weeks | Trigger (reset by `customize.rb`) |
+| Reminder to IT | Waiting time over, 15 minutes before a limit, and when it is overdue | SLAs |
+| Open tickets of each IT person | Working days at 10:00 | Calendars |
+| Numbers of the week | Sundays at 10:00, to everyone who may see reports | Roles |
+
+Time limits count working hours, Sunday to Friday from 10:00 to 18:00. Can't work: answer in 1 hour,
+solved in 8. Everything else: answer in 4 hours, solved in 24. `deploy/customize.rb` adds the hours and
+limits only once, so changes made in Zammad stay.
+
+**Teams:** in the Teams channel, add the workflow that posts to a channel when a webhook request is
+received, and copy its address. In Zammad, open Webhook, then "Hulas: Microsoft Teams". Paste the address
+as the endpoint and set it to active. Treat the address like a password.
+
+**Help pages:** nine drafts are under Knowledge Base. Check them, then publish. Published pages can be
+read by anyone on the internet, so do not put passwords, server names or customer data in them.
 
 ## Hulas look, dashboard and SAP B1 form
 
-There are three parts:
+The parts:
 
 - `deploy/k8s/addon`: the dashboard, colours, logo and ticket buttons. Kubernetes mounts these files
   into the official Zammad image.
 - `deploy/k8s/addon/hulas_auto_assign.rb`: gives each new ticket to the IT person with the fewest open
   tickets. People who are out of office are skipped, and so are administrators when others are available.
+- `deploy/k8s/addon/hulas_mail.rb`, `hulas_reports.rb` and `hulas_solved_controller.rb`: emails, reports
+  and the "Was this solved?" page.
 - `deploy/customize.rb`: the ticket form, lists, ready-made replies, button actions and security
-  settings. It overwrites the auto-reply and the default lists, and makes administrators use a phone
-  code at sign-in. Existing tickets stay.
+  settings. It overwrites the automatic emails and the default lists. Existing tickets stay.
 
 If the add-on ever breaks after an update, remove its mounts from `deploy/k8s/zammad.yaml` and apply
 again. Zammad then shows its normal screens.
