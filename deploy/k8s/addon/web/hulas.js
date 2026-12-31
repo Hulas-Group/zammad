@@ -1004,15 +1004,7 @@
       delete personal.agent_docs
       delete personal.KeyboardShortcuts
       personal.Profile.name = 'My settings'
-      // Labelled rows in the side menu keep system settings apart from the account button.
-      App.Config.set('Reporting', $.extend(personal.Reporting, { class: 'report' }), 'NavBar')
-      App.Config.set(
-        'Admin',
-        $.extend(personal.Admin, { name: 'System settings', class: 'cog' }),
-        'NavBar',
-      )
-      delete personal.Reporting
-      delete personal.Admin
+      personal.Admin.name = 'System settings'
       App.Config.get('TicketOverview', 'NavBar').name = 'Ticket Overviews'
     }
 

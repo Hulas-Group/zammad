@@ -372,7 +372,16 @@
 }
 
 .navigation .user-menu > li:not(.user) {
-  flex: 0 0 56px;
+  flex: 0 0 44px;
+}
+
+.navigation .user-menu > li:not(.user) .list-button::before {
+  inset: 8px 2px;
+}
+
+.navigation .user-menu > li:not(.user):hover .user-menu-icon,
+.navigation .user-menu > li.is-active .user-menu-icon {
+  fill: var(--hd-ink);
 }
 
 .hd-account {
