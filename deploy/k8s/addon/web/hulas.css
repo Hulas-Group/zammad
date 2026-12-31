@@ -530,7 +530,41 @@
   margin: 0 0 14px;
 }
 
-.hd-list-filters .hd-segment b {
+/* IT staff get the lists as tabs above the tickets instead of a second column. */
+.hd-agent .overviews > .sidebar,
+.hd-agent .overviews .overview-header {
+  display: none;
+}
+
+.hd-lists {
+  width: fit-content;
+  max-width: 100%;
+  margin-bottom: 10px;
+  overflow-x: auto;
+}
+
+.hd-lists .hd-segment {
+  flex-shrink: 0;
+  line-height: 34px;
+  text-decoration: none;
+}
+
+.hd-stuck {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--hd-line);
+  border-radius: 8px;
+  color: var(--hd-ink);
+  background: var(--hd-surface);
+}
+
+.hd-stuck.is-set {
+  color: var(--hd-danger);
+  background: var(--hd-danger-soft);
+}
+
+.hd-lists b,
+.hd-stuck b {
   margin-left: 4px;
   font-weight: 500;
   opacity: 0.7;
