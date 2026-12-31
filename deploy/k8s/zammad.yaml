@@ -11,7 +11,8 @@ metadata: { name: zammad, namespace: helpdesk }
 spec:
   # The first start creates the whole database.
   progressDeadlineSeconds: 1800
-  strategy: { type: Recreate }
+  # The old pod serves visitors until the new one answers.
+  strategy: { type: RollingUpdate, rollingUpdate: { maxSurge: 1, maxUnavailable: 0 } }
   selector: { matchLabels: { app: zammad } }
   template:
     metadata: { labels: { app: zammad } }
@@ -19,6 +20,7 @@ spec:
       # Service links would overwrite Zammad's own *_PORT settings.
       enableServiceLinks: false
       automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
       securityContext:
         fsGroup: 1000
         seccompProfile: { type: RuntimeDefault }
@@ -31,7 +33,7 @@ spec:
           env: &env
             - name: POSTGRESQL_PASS
               valueFrom: { secretKeyRef: { name: helpdesk-secrets, key: db-password } }
-          volumeMounts: &mounts
+          volumeMounts:
             - { name: storage, mountPath: /opt/zammad/storage }
             - { name: backups, mountPath: /var/tmp/zammad, readOnly: true }
         # Before the site opens, because Zammad makes its first visitor the admin.
@@ -55,6 +57,8 @@ spec:
           args: [zammad-railsserver]
           envFrom: *envFrom
           env: *env
+          # Kubernetes needs a moment to send visitors to the new pod.
+          lifecycle: { preStop: { exec: { command: [sleep, "20"] } } }
           startupProbe:
             httpGet: { path: /, port: 3000 }
             periodSeconds: 5
@@ -80,36 +84,29 @@ spec:
             - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_auto_assign.rb, subPath: hulas_auto_assign.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_mail.rb, subPath: hulas_mail.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_reports.rb, subPath: hulas_reports.rb, readOnly: true }
-        - name: scheduler
-          image: *image
-          args: [zammad-scheduler]
-          envFrom: *envFrom
-          env: *env
-          resources:
-            requests: { cpu: 100m, memory: 512Mi }
-            limits: { memory: 1536Mi }
-          volumeMounts:
-            - { name: storage, mountPath: /opt/zammad/storage }
-            - { name: backups, mountPath: /var/tmp/zammad, readOnly: true }
-            # Tickets from emails are created here, and emails are sent from here.
-            - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_auto_assign.rb, subPath: hulas_auto_assign.rb, readOnly: true }
-            - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_mail.rb, subPath: hulas_mail.rb, readOnly: true }
-            - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_reports.rb, subPath: hulas_reports.rb, readOnly: true }
         - name: websocket
           image: *image
           args: [zammad-websocket]
           envFrom: *envFrom
           env: *env
+          lifecycle: { preStop: { exec: { command: [sleep, "20"] } } }
+          readinessProbe:
+            tcpSocket: { port: 6042 }
           resources:
             requests: { cpu: 50m, memory: 256Mi }
             limits: { memory: 768Mi }
-          volumeMounts: *mounts
+          volumeMounts:
+            - { name: storage, mountPath: /opt/zammad/storage }
+            - { name: backups, mountPath: /var/tmp/zammad, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_websocket.rb, subPath: hulas_websocket.rb, readOnly: true }
         - name: nginx
           image: *image
           args: [zammad-nginx]
           envFrom: *envFrom
           env: *env
           ports: [{ containerPort: 8080 }]
+          # QUIT lets nginx finish the pages it is sending.
+          lifecycle: { preStop: { exec: { command: [sh, -c, "sleep 10; kill -QUIT 1; sleep 15"] } } }
           readinessProbe:
             httpGet: { path: /, port: 8080 }
             timeoutSeconds: 5
@@ -125,6 +122,46 @@ spec:
         - { name: setup, configMap: { name: zammad-setup } }
         - { name: addon, configMap: { name: zammad-addon } }
         - { name: addon-web, configMap: { name: zammad-addon-web } }
+---
+# Fetches and sends emails, and runs reminders. Two of these would do that work twice, so the old one stops first.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: worker, namespace: helpdesk, labels: { part: worker } }
+spec:
+  progressDeadlineSeconds: 1800
+  strategy: { type: Recreate }
+  selector: { matchLabels: { app: worker } }
+  template:
+    metadata: { labels: { app: worker } }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: scheduler
+          image: ghcr.io/zammad/zammad:7.3.1-0066
+          args: [zammad-scheduler]
+          envFrom: [{ configMapRef: { name: zammad-env } }]
+          env:
+            - name: POSTGRESQL_PASS
+              valueFrom: { secretKeyRef: { name: helpdesk-secrets, key: db-password } }
+          resources:
+            requests: { cpu: 100m, memory: 512Mi }
+            limits: { memory: 1536Mi }
+          volumeMounts:
+            - { name: storage, mountPath: /opt/zammad/storage }
+            - { name: backups, mountPath: /var/tmp/zammad, readOnly: true }
+            # Tickets from emails are created here, and emails are sent from here.
+            - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_auto_assign.rb, subPath: hulas_auto_assign.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_mail.rb, subPath: hulas_mail.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_reports.rb, subPath: hulas_reports.rb, readOnly: true }
+      volumes:
+        - { name: storage, persistentVolumeClaim: { claimName: storage } }
+        - { name: backups, persistentVolumeClaim: { claimName: backups } }
+        - { name: addon, configMap: { name: zammad-addon } }
 ---
 apiVersion: v1
 kind: Service
