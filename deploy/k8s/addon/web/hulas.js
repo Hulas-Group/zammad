@@ -710,13 +710,6 @@
     )
   }
 
-  var QUICK = [
-    { key: '', label: 'All' },
-    { key: 'mine', label: 'Mine' },
-    { key: 'unassigned', label: 'Not assigned' },
-    { key: 'stuck', label: "Can't work" },
-    { key: 'high', label: 'High' },
-  ]
   var SELECTS = [
     { name: 'topic', label: 'All topics' },
     { name: 'severity', label: 'All severities' },
@@ -724,7 +717,7 @@
     { name: 'owner', label: 'Everyone' },
     { name: 'days', label: 'Any date' },
   ]
-  var EMPTY = { quick: '', text: '', topic: '', severity: '', step: '', owner: '', days: '' }
+  var EMPTY = { stuck: '', text: '', topic: '', severity: '', step: '', owner: '', days: '' }
   var DATES = { 1: 'Today', 7: 'Last 7 days', 30: 'Last 30 days', 90: 'Last 90 days' }
 
   function severityOf(ticket) {
@@ -732,23 +725,12 @@
     return priority ? priority.name.replace(/^\d+\s+/, '') : ''
   }
 
-  var QUICK_TESTS = {
-    mine: function (ticket) {
-      return ticket.owner_id === App.Session.get('id')
-    },
-    unassigned: function (ticket) {
-      return !ticket.owner_id || ticket.owner_id === 1
-    },
-    stuck: function (ticket) {
-      return ticket.can_work === 'no'
-    },
-    high: function (ticket) {
-      return severityOf(ticket) === 'high'
-    },
+  function isStuck(ticket) {
+    return ticket.can_work === 'no'
   }
 
   function matches(ticket, filter) {
-    if (filter.quick && !QUICK_TESTS[filter.quick](ticket)) return false
+    if (filter.stuck && !isStuck(ticket)) return false
     if (filter.topic && ticket.help_topic !== filter.topic) return false
     if (filter.severity && severityOf(ticket) !== filter.severity) return false
     if (filter.step && stepOf(ticket) !== filter.step) return false
@@ -761,31 +743,70 @@
     return text.toLowerCase().indexOf(filter.text.trim().toLowerCase()) !== -1
   }
 
+  function choiceOf(name, ticket) {
+    if (name === 'topic') {
+      return [ticket.help_topic, optionLabel('help_topic', ticket.help_topic)]
+    }
+    if (name === 'severity') {
+      var severity = severityOf(ticket)
+      return [severity, severity.charAt(0).toUpperCase() + severity.slice(1)]
+    }
+    if (name === 'step') {
+      var step = stepOf(ticket)
+      return [step, _.findWhere(STEPS, { key: step }).label]
+    }
+    var owner = ticket.owner_id > 1 && App.User.findNative(ticket.owner_id)
+    return [ticket.owner_id || 1, owner ? owner.displayName() : 'Not assigned']
+  }
+
+  // Value and label of each choice, with the number of tickets.
   function filterChoices(name, tickets) {
-    if (name === 'days') return DATES
+    if (name === 'days') return $.extend({}, DATES)
     var choices = {}
+    var counts = {}
     tickets.forEach(function (ticket) {
-      if (name === 'topic' && ticket.help_topic) {
-        choices[ticket.help_topic] = optionLabel('help_topic', ticket.help_topic)
-      }
-      if (name === 'severity') {
-        var severity = severityOf(ticket)
-        choices[severity] = severity.charAt(0).toUpperCase() + severity.slice(1)
-      }
-      if (name === 'step')
-        choices[stepOf(ticket)] = _.findWhere(STEPS, { key: stepOf(ticket) }).label
-      if (name === 'owner') {
-        var owner = ticket.owner_id > 1 && App.User.findNative(ticket.owner_id)
-        choices[ticket.owner_id || 1] = owner ? owner.displayName() : 'Not assigned'
-      }
+      var choice = choiceOf(name, ticket)
+      if (!choice[0]) return
+      counts[choice[0]] = (counts[choice[0]] || 0) + 1
+      choices[choice[0]] = choice[1] + ' (' + counts[choice[0]] + ')'
     })
     return choices
   }
 
-  // A filter bar above the ticket lists. It narrows the tickets the list has loaded.
+  function listTabs(view) {
+    return (App.OverviewIndexCollection.get() || [])
+      .map(function (item) {
+        var active = item.link === view
+        return (
+          '<a class="hd-segment' +
+          (active ? ' is-active" aria-current="page' : '') +
+          '" href="#ticket/view/' +
+          esc(item.link) +
+          '">' +
+          esc(App.i18n.translatePlain(item.name)) +
+          ' <b>' +
+          esc(item.count) +
+          '</b></a>'
+        )
+      })
+      .join('')
+  }
+
+  // One bar above the ticket lists: the lists as tabs, and filters for the tickets the list has loaded.
   function installListFilters() {
     var Table = App.TicketOverviewTable.prototype
     var { render, updateTable } = Table
+    var Navbar = App.TicketOverviewNavbar.prototype
+    var renderNavbar = Navbar.render
+    var known = {}
+    // Kept while switching lists.
+    var filter = $.extend({}, EMPTY)
+
+    Navbar.render = function () {
+      var result = renderNavbar.apply(this, arguments)
+      if (!this.vertical) this.el.closest('.content').find('.hd-lists').html(listTabs(this.view))
+      return result
+    }
 
     function loaded(data) {
       return data.tickets
@@ -795,10 +816,10 @@
         .filter(Boolean)
     }
 
-    function narrowed(self, data) {
+    function narrowed(data) {
       var ids = {}
       loaded(data).forEach(function (ticket) {
-        if (matches(ticket, self.hulasFilter)) ids[ticket.id] = true
+        if (matches(ticket, filter)) ids[ticket.id] = true
       })
       return $.extend({}, data, {
         tickets: data.tickets.filter(function (row) {
@@ -810,25 +831,22 @@
     function refresh(self) {
       var bar = self.el.find('.hd-list-filters')
       if (!bar.length) return
-      var filter = self.hulasFilter
       var tickets = loaded(self.hulasData)
-      var shown = narrowed(self, self.hulasData).tickets.length
+      var shown = narrowed(self.hulasData).tickets.length
 
-      bar.find('[data-quick]').each(function () {
-        var key = $(this).data('quick')
-        var count = key ? tickets.filter(QUICK_TESTS[key]).length : tickets.length
-        $(this)
-          .toggleClass('is-active', filter.quick === key)
-          .attr('aria-pressed', String(filter.quick === key))
-          .find('b')
-          .text(count)
-      })
+      bar
+        .find('.hd-stuck')
+        .toggleClass('is-set', Boolean(filter.stuck))
+        .attr('aria-pressed', String(Boolean(filter.stuck)))
+        .find('b')
+        .text(tickets.filter(isStuck).length)
       SELECTS.forEach(function (item) {
         var choices = filterChoices(item.name, tickets)
         var value = filter[item.name]
         if (value && !choices[value]) {
-          choices[value] = bar.find('[name=' + item.name + '] option:selected').text()
+          choices[value] = known[item.name][value].replace(/\(\d+\)$/, '(0)')
         }
+        known[item.name] = $.extend(known[item.name], choices)
         var options = _.map(choices, function (label, key) {
           return '<option value="' + esc(key) + '">' + esc(label) + '</option>'
         })
@@ -849,23 +867,16 @@
         .find('input[name="bulk"]:checked, input[name="bulk_all"]:checked')
         .prop('checked', false)
       if (self.bulkForm) self.bulkForm.hide()
-      if (self.table) updateTable.call(self, narrowed(self, self.hulasData))
+      if (self.table) updateTable.call(self, narrowed(self.hulasData))
       refresh(self)
     }
 
     function addBar(self) {
       var bar = $(
-        '<form class="hd-filters hd-list-filters" aria-label="Filter tickets"><div class="hd-segments" role="group" aria-label="Quick filters">' +
-          QUICK.map(function (item) {
-            return (
-              '<button type="button" class="hd-segment" data-quick="' +
-              item.key +
-              '">' +
-              item.label +
-              ' <b></b></button>'
-            )
-          }).join('') +
-          '</div><label class="hd-select"><span class="hd-sr">Find in this list</span><input type="search" name="text" placeholder="Number, title or name" autocomplete="off"></label>' +
+        '<nav class="hd-segments hd-lists" aria-label="Ticket lists"></nav>' +
+          '<form class="hd-filters hd-list-filters" aria-label="Filter tickets">' +
+          '<label class="hd-select"><span class="hd-sr">Find in this list</span><input type="search" name="text" placeholder="Number, title or name" autocomplete="off"></label>' +
+          '<button type="button" class="hd-stuck">Can\'t work <b></b></button>' +
           SELECTS.map(function (item) {
             return (
               '<label class="hd-select"><span class="hd-sr">' +
@@ -877,28 +888,29 @@
           }).join('') +
           '<button type="button" class="hd-clear">Clear filters</button><span class="hd-count" role="status"></span></form>',
       )
-      bar.find('[name=text]').val(self.hulasFilter.text)
+      bar.filter('.hd-lists').html(listTabs(self.view))
+      bar.find('[name=text]').val(filter.text)
       bar.on('submit', function (e) {
         e.preventDefault()
       })
-      bar.on('click', '[data-quick]', function () {
-        self.hulasFilter.quick = $(this).data('quick')
+      bar.on('click', '.hd-stuck', function () {
+        filter.stuck = filter.stuck ? '' : 'yes'
         apply(self)
       })
       bar.on('change', 'select', function () {
-        self.hulasFilter[this.name] = $(this).val()
+        filter[this.name] = $(this).val()
         apply(self)
       })
       bar.on(
         'input',
         '[name=text]',
         _.debounce(function () {
-          self.hulasFilter.text = $(this).val()
+          filter.text = $(this).val()
           apply(self)
         }, 150),
       )
       bar.on('click', '.hd-clear', function () {
-        self.hulasFilter = $.extend({}, EMPTY)
+        $.extend(filter, EMPTY)
         bar.find('[name=text]').val('').trigger('focus')
         apply(self)
       })
@@ -913,10 +925,8 @@
       if (!data || !data.tickets || !this.permissionCheck('ticket.agent')) {
         return render.call(this, data)
       }
-      if (this.hulasView !== this.view) this.hulasFilter = $.extend({}, EMPTY)
-      this.hulasView = this.view
       this.hulasData = data
-      var result = render.call(this, narrowed(this, data))
+      var result = render.call(this, narrowed(data))
       addBar(this)
       refresh(this)
       return result
@@ -926,7 +936,7 @@
         return updateTable.apply(this, arguments)
       }
       this.hulasData = data
-      var result = updateTable.call(this, narrowed(this, data))
+      var result = updateTable.call(this, narrowed(data))
       refresh(this)
       return result
     }
@@ -953,6 +963,7 @@
       Navigation.prototype.renderMenu = function () {
         var result = renderMenu.apply(this, arguments)
         var agent = this.permissionCheck('ticket.agent')
+        $('body').toggleClass('hd-agent', Boolean(agent))
         if (
           agent ||
           (this.permissionCheck('ticket.customer') && App.Config.get('customer_ticket_create'))
