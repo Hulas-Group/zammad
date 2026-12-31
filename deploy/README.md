@@ -60,7 +60,8 @@ Decide what should happen to mail already in the mailbox before you connect it.
 
 ## Copy both IT people on every ticket
 
-Under Admin > Users, add each person with the role Agent and Full access to IT Support.
+Under Admin > Users, add each person with the role Agent. The role gives Full access to IT Support, so
+leave the group table empty. `deploy/customize.rb` gives Krishna and Utshav this role if their accounts exist.
 Agents get a mail for every new ticket by default. For mails about replies on other people's
 tickets too, each person changes their own notification settings in their profile.
 
