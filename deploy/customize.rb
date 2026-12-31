@@ -58,15 +58,25 @@ save(Trigger, 'Hulas: high priority when stuck', {
        condition: { **created, 'ticket.can_work' => { 'operator' => 'is', 'value' => ['no'] } },
        perform:   { 'ticket.priority_id' => { 'value' => Ticket::Priority.find_by!(name: '3 high').id.to_s } },
      })
-save(Trigger, 'Hulas: SAP emails get the SAP topic', {
-       **rule,
-       condition: {
-         **created,
-         'article.type_id' => { 'operator' => 'is', 'value' => [Ticket::Article::Type.find_by!(name: 'email').id.to_s] },
-         'ticket.title'    => { 'operator' => 'matches regex', 'value' => '(^|[^a-zA-Z])[Ss][Aa][Pp]([^a-zA-Z]|$)' },
-       },
-       perform:   { 'ticket.help_topic' => { 'value' => 'sap' } },
-     })
+# Triggers run in name order: the topic must be set before the ticket is assigned.
+{ 'Hulas: SAP emails get the SAP topic' => 'ticket.title', 'Hulas: SAP emails with SAP in text' => 'article.body' }.each do |name, text|
+  save(Trigger, name, {
+         **rule,
+         condition: { **created, text => { 'operator' => 'matches regex', 'value' => '(^|[^a-zA-Z])[Ss][Aa][Pp]([^a-zA-Z]|$)' } },
+         perform:   { 'ticket.help_topic' => { 'value' => 'sap' } },
+       })
+end
+
+sap_person = User.with_permissions('ticket.agent').find_by(firstname: 'Utshav', active: true)
+if sap_person
+  save(Trigger, 'Hulas: SAP tickets to Utshav', {
+         **rule,
+         condition: { **created, 'ticket.help_topic' => { 'operator' => 'is', 'value' => ['sap'] } },
+         perform:   { 'ticket.owner_id' => { 'pre_condition' => 'specific', 'value' => sap_person.id.to_s } },
+       })
+else
+  puts 'No active IT person named Utshav: SAP tickets go to the least busy person.'
+end
 
 reply = Trigger.find_by(name: 'auto reply (on new tickets)')
 reply&.update!(perform: { 'notification.email' => {
