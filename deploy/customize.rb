@@ -144,7 +144,7 @@ list = lambda do |name, link, prio, condition, columns = %w[title customer help_
   overview = Overview.find_by(link: link) || Overview.new(link: link)
   overview.update!(
     name: name, prio: prio, role_ids: [agent.id], condition: condition, active: true, created_by_id: 1, updated_by_id: 1,
-    order: { 'by' => 'created_at', 'direction' => 'ASC' },
+    order: { 'by' => 'created_at', 'direction' => 'DESC' },
     view: { 's' => columns, 'view_mode_default' => 's' }
   )
 end

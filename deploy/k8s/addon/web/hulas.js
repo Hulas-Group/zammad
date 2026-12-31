@@ -710,6 +710,32 @@
     )
   }
 
+  function confirmDelete(ticket, container) {
+    return new App.ControllerConfirm({
+      head: 'Delete ticket #' + ticket.number + '?',
+      message: 'The ticket, its messages and its files are deleted for good. This cannot be undone.',
+      buttonSubmit: 'Delete',
+      buttonClass: 'btn--danger',
+      container: container,
+      callback: function () {
+        App.Ajax.request({
+          id: 'hulas-delete-' + ticket.id,
+          type: 'DELETE',
+          url: App.Config.get('api_path') + '/tickets/' + ticket.id,
+          success: function () {
+            App.Event.trigger('taskClose', ['Ticket-' + ticket.id])
+          },
+          error: function () {
+            App.Event.trigger('notify', {
+              type: 'error',
+              msg: 'Could not delete the ticket. Please try again.',
+            })
+          },
+        })
+      },
+    })
+  }
+
   var SELECTS = [
     { name: 'topic', label: 'All topics' },
     { name: 'severity', label: 'All severities' },
@@ -1017,6 +1043,34 @@
       personal.Profile.name = 'My settings'
       personal.Admin.name = 'System settings'
       App.Config.get('TicketOverview', 'NavBar').name = 'Ticket Overviews'
+    }
+
+    // Newest ticket first in the side list. Ticket ids grow with time; unsaved new tickets stay on top.
+    var newest = function (link) {
+      var id = /^Ticket-(\d+)$/.exec($(link).data('key'))
+      return id ? -Number(id[1]) : -Infinity
+    }
+    App.TaskbarWidget.prototype.onRenderEnd = function () {
+      // Moving cards by hand would be undone here.
+      if (this.el.data('ui-sortable')) this.el.sortable('destroy')
+      var links = this.el.children('a').get()
+      var sorted = _.sortBy(links, newest)
+      if (!_.isEqual(_.map(links, newest), _.map(sorted, newest))) this.el.append(sorted)
+    }
+
+    // Only administrators may delete; the server checks this too.
+    var TicketSidebar = App.Config.get('100-TicketEdit', 'TicketZoomSidebar').prototype
+    var { sidebarItem } = TicketSidebar
+    TicketSidebar.sidebarItem = function () {
+      var item = sidebarItem.apply(this, arguments)
+      if (item && item.sidebarActions && this.permissionCheck('admin')) {
+        item.sidebarActions.push({
+          title: 'Delete ticket',
+          name: 'ticket-delete',
+          callback: confirmDelete.bind(null, this.ticket, this.el.closest('.content')),
+        })
+      }
+      return item
     }
 
     // The side list shows each ticket as a small card.
