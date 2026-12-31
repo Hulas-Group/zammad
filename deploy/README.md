@@ -66,20 +66,15 @@ tickets too, each person changes their own notification settings in their profil
 
 ## Hulas look, dashboard and SAP B1 form
 
-There are two parts:
+There are three parts:
 
 - `deploy/k8s/addon`: the dashboard, colours, logo and ticket buttons. Kubernetes mounts these files
-  into the official Zammad image, and `kubectl apply -k deploy/k8s` installs them.
+  into the official Zammad image.
+- `deploy/k8s/addon/hulas_auto_assign.rb`: gives each new ticket to the IT person with the fewest open
+  tickets. People who are out of office are skipped, and so are administrators when others are available.
 - `deploy/customize.rb`: the ticket form, lists, ready-made replies, button actions and security
   settings. It overwrites the auto-reply and the default lists, and makes administrators use a phone
-  code at sign-in. Existing tickets stay. Make a backup, then run it once:
-
-  ```sh
-  kubectl -n helpdesk exec -i deploy/zammad -c rails -- bundle exec rails r - < deploy/customize.rb
-  kubectl -n helpdesk rollout restart deploy/zammad
-  ```
-
-  Running it again resets later changes to the things it sets up.
+  code at sign-in. Existing tickets stay.
 
 If the add-on ever breaks after an update, remove its mounts from `deploy/k8s/zammad.yaml` and apply
 again. Zammad then shows its normal screens.
@@ -125,10 +120,22 @@ kubectl -n helpdesk scale deploy/zammad --replicas=1
 
 If the restore job fails, read `kubectl -n helpdesk logs job/restore` before starting Zammad.
 
-## Update
+## Deploy changes
 
-1. Make a backup with the command above.
-2. Read the release notes, then change the Zammad version in `deploy/k8s/kustomization.yaml`.
-3. Run `kubectl apply -k deploy/k8s`. The site is down for a few minutes.
-4. Check the dashboard, the New ticket button and the buttons inside a ticket: the add-on changes
+The server runs what is on the `main` branch. Merge a change into `main`, then on the server:
+
+```sh
+~/zammad/deploy/deploy.sh
+```
+
+It makes a backup, gets `main`, applies it, waits until Zammad runs and checks the site. If Zammad does
+not start, it puts the previous setup back, except after a change of the Zammad version. It runs
+`deploy/customize.rb` only when that file changed, because running it resets later changes to the
+things it sets up. The site is down for a few minutes each time Zammad restarts.
+
+## Update Zammad
+
+1. Read the release notes, then change the Zammad version in `deploy/k8s/kustomization.yaml`.
+2. Deploy the change as described above.
+3. Check the dashboard, the New ticket button and the buttons inside a ticket: the add-on changes
    Zammad's own screens, so a new version can affect them.

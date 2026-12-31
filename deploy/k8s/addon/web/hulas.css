@@ -1,39 +1,95 @@
-/* Hulas colours for Zammad, and the IT support dashboard. */
+/* Hulas look for Zammad, and the IT support dashboard. */
 
 :root {
-  --hulas-orange: #f15b27;
   --hulas-action: #c24317;
   --hulas-action-hover: #a23814;
   --button-primary-background: var(--hulas-action);
   --button-primary-background-active: var(--hulas-action-hover);
-  --menu-background-active: var(--hulas-action);
-  --background-tertiary: #1f2226;
-  --background-quaternary: #16181b;
+  --hd-page: #f7f8fa;
+  --hd-surface: #fff;
+  --hd-soft: #f1f3f5;
+  --hd-line: #e4e7eb;
+  --hd-ink: #1f2226;
+  --hd-muted: #5c626b;
+  --hd-accent-soft: #fdeee8;
+  --hd-accent-text: #a23814;
   --hd-created: #f15b27;
   --hd-solved: #2f6f9f;
   --hd-bar: #5c626b;
   --hd-bar-soft: #b4b9c0;
   --hd-danger: #b42318;
-  --hd-ink: #1f2226;
-  --hd-muted: #5c626b;
+  --hd-danger-soft: #fdecea;
+  --hd-warn: #8a5300;
+  --hd-warn-soft: #fff3d6;
+  --hd-info: #1f5f8f;
+  --hd-info-soft: #e6f1f9;
+  --hd-good: #1c6b3a;
+  --hd-good-soft: #e5f5ea;
+  --background-primary: var(--hd-page);
+  --background-active: var(--hulas-action);
+  --menu-background-primary: var(--hd-surface);
+  --menu-background-secondary: var(--hd-surface);
+  --menu-background-primary-hover: var(--hd-soft);
+  --menu-background-active: var(--hd-accent-soft);
+  --menu-text: var(--hd-ink);
+  --menu-text-active: var(--hd-accent-text);
+  --menu-icon: var(--hd-muted);
+  --menu-icon-secondary: var(--hd-muted);
+  --menu-icon-secondary-hover-background: var(--hd-soft);
+  --menu-close-tab-background: var(--hd-surface);
+}
+
+:root:not([data-theme='dark']) {
+  --fullscreen-background: var(--hd-page);
+  --fullscreen-text: var(--hd-muted);
+  --fullscreen-text-link: var(--hd-accent-text);
+  --fullscreen-text-muted: var(--hd-muted);
+  --fullscreen-drop-shadow: 0 6px 24px rgba(31, 34, 38, 0.08);
 }
 
 :root[data-theme='dark'] {
-  --background-active: var(--hulas-action);
+  --hd-page: #17191c;
+  --hd-surface: #1f2226;
+  --hd-soft: #2b2e33;
+  --hd-line: #363a41;
+  --hd-ink: #f1f1f2;
+  --hd-muted: #b4b9c0;
+  --hd-accent-soft: #43271d;
+  --hd-accent-text: #ff9f7d;
   --hd-created: #e76624;
   --hd-solved: #4a90c2;
   --hd-bar: #9a9da3;
   --hd-bar-soft: #62666d;
   --hd-danger: #f58a80;
-  --hd-ink: #f1f1f2;
-  --hd-muted: #b4b9c0;
+  --hd-danger-soft: #45211e;
+  --hd-warn: #f5c469;
+  --hd-warn-soft: #40321a;
+  --hd-info: #8cc3ea;
+  --hd-info-soft: #1e3444;
+  --hd-good: #83d19f;
+  --hd-good-soft: #1d3a28;
+  --background-secondary: var(--hd-surface);
 }
 
-/* Logo */
+/* Name on top, search below it */
 
-.search .logo {
+.navigation {
+  border-right: 1px solid var(--hd-line);
+}
+
+.navigation > .search {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 10px;
+  padding: 14px 12px 12px;
+  border-bottom: 0;
+}
+
+.search .logo,
+.navigation > .search.focused .logo {
+  z-index: auto;
   width: 42px;
-  height: 34px;
+  height: 32px;
   margin: 0;
   opacity: 1;
   background: url('/assets/hulas/hulas-mark.png') center / contain no-repeat;
@@ -43,35 +99,14 @@
   visibility: hidden;
 }
 
-.login .company-logo {
-  width: 190px;
-  height: 150px;
-  object-fit: contain;
-  content: url('/assets/hulas/hulas-logo.png');
-}
-
-/* Name on top, search below it */
-
-.navigation > .search {
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 10px;
-  padding: 12px 10px;
-}
-
 .hd-name {
   flex: 1;
   overflow: hidden;
-  color: #fff;
+  color: var(--hd-ink);
   font-size: 16px;
   font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.navigation > .search.focused .logo {
-  z-index: auto;
-  opacity: 1;
 }
 
 .navigation > .search .search-holder,
@@ -82,38 +117,53 @@
 }
 
 .navigation > .search input[type='search'] {
-  height: 36px;
-  border: 1px solid #3a3e45;
-  border-radius: 5px;
+  height: 38px;
+  border: 1px solid var(--hd-line);
+  border-radius: 8px;
+  color: var(--hd-ink);
+  background: var(--hd-page);
 }
 
 .navigation > .search input[type='search']::placeholder {
-  color: #b4b9c0;
+  color: var(--hd-muted);
   opacity: 1;
 }
 
 .navigation > .search input[type='search']:focus {
-  border-color: #b4b9c0;
+  border-color: var(--hd-muted);
 }
 
 .navigation > .search .icon-magnifier,
 .navigation > .search .search-loader {
-  top: 10px;
+  top: 11px;
+}
+
+.navigation > .search .search-loader .icon,
+.navigation > .search .empty-search .icon {
+  fill: var(--hd-muted);
+  opacity: 1;
 }
 
 .navigation > .search .empty-search {
-  height: 36px;
+  height: 38px;
 }
 
 .navigation > .search .global-search-menu {
   top: 108px;
 }
 
-.navigation-collapsed .hd-name {
-  display: none;
+.login .company-logo {
+  width: 190px;
+  height: 150px;
+  object-fit: contain;
+  content: url('/assets/hulas/hulas-logo.png');
 }
 
-/* New ticket button in the side menu */
+/* Side menu */
+
+.navigation .menu {
+  padding: 0 12px 4px;
+}
 
 .hd-new {
   display: flex;
@@ -121,8 +171,8 @@
   justify-content: center;
   gap: 8px;
   height: 40px;
-  margin: 10px;
-  border-radius: 5px;
+  margin-bottom: 10px;
+  border-radius: 8px;
   color: #fff;
   font-weight: 500;
   background: var(--hulas-action);
@@ -142,11 +192,28 @@
   fill: currentColor;
 }
 
-.navigation-collapsed .hd-new {
-  margin: 10px 6px;
+.navigation .menu .menu-item {
+  height: 40px;
+  margin-bottom: 2px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--hd-ink);
 }
 
-.navigation-collapsed .hd-new span,
+.navigation .menu .menu-item:hover {
+  background: var(--hd-soft);
+}
+
+.navigation .menu .menu-item.is-active {
+  color: var(--hd-accent-text);
+  font-weight: 500;
+  background: var(--hd-accent-soft);
+}
+
+.navigation .menu .menu-item.is-active .menu-item-icon {
+  fill: currentColor;
+}
+
 .user-menu > .add {
   display: none;
 }
@@ -155,8 +222,8 @@
 
 .navigation .hd-tickets {
   flex-shrink: 0;
-  margin: 16px 15px 8px;
-  color: #b4b9c0;
+  margin: 12px 12px 8px;
+  color: var(--hd-muted);
   font-size: 14px;
   font-weight: 500;
   line-height: 20px;
@@ -164,77 +231,448 @@
 }
 
 .hd-tickets + .tasks-navigation {
-  margin: 0 10px 10px;
-  border: 1px solid #3a3e45;
-  border-radius: 5px;
-  scrollbar-color: #5c626b transparent;
+  padding: 0 12px 12px;
+  border-right: 0;
+  scrollbar-color: var(--hd-bar-soft) transparent;
   scrollbar-width: thin;
 }
 
 .hd-tickets + .tasks-navigation:not(:has(a))::before {
-  display: block;
-  padding: 14px;
-  color: #b4b9c0;
+  color: var(--hd-muted);
   content: 'Tickets you open are listed here.';
 }
 
-.tasks-navigation .hd-ticket {
-  height: 56px;
+.navigation .tasks-navigation .nav-tab {
+  height: auto;
+  min-height: 40px;
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--hd-line);
+  border-radius: 8px;
+  color: var(--hd-ink);
+  background: var(--hd-surface);
 }
 
-.hd-ticket small {
+.navigation .tasks-navigation .nav-tab:hover {
+  border-color: var(--hd-bar-soft);
+  text-decoration: none;
+  background: var(--hd-surface);
+}
+
+.navigation .tasks-navigation .nav-tab.is-active {
+  border-color: var(--hulas-action);
+  color: var(--hd-ink);
+  background: var(--hd-accent-soft);
+}
+
+.navigation .tasks-navigation .nav-tab-close-inner {
+  background: none;
+}
+
+.navigation .hd-ticket .nav-tab-icon {
+  display: none;
+}
+
+.navigation .hd-ticket .nav-tab-name {
+  white-space: normal;
+}
+
+.hd-card {
   display: block;
-  color: #b4b9c0;
   font-size: 12px;
   line-height: 18px;
 }
 
-.hd-ticket small b {
-  margin-right: 4px;
-  padding: 1px 6px;
-  border-radius: 3px;
-  color: #fff;
+.hd-card-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--hd-muted);
+}
+
+.hd-card-line span:not(.hd-chip) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hd-card-line time {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.hd-card-title {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 3px 0 6px;
+  color: var(--hd-ink);
+  font-size: 14px;
   font-weight: 500;
-  background: #4a4f57;
+  line-height: 19px;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
-.hd-ticket--high small b {
-  background: #b42318;
+.hd-chip {
+  flex-shrink: 0;
+  padding: 0 7px;
+  border-radius: 5px;
+  color: var(--hd-ink);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 20px;
+  white-space: nowrap;
+  background: var(--hd-soft);
 }
 
-.hd-ticket--low small b {
-  color: #b4b9c0;
-  background: #2b2e33;
+.hd-chip--high,
+.hd-chip--stuck {
+  color: var(--hd-danger);
+  background: var(--hd-danger-soft);
 }
 
-.navigation .hd-tickets + .tasks-navigation .nav-tab.is-active {
-  background: #3a3e45;
+.hd-chip--new {
+  color: var(--hd-warn);
+  background: var(--hd-warn-soft);
 }
 
-.navigation .hd-ticket.is-active .nav-tab-icon .icon.open,
-.navigation .hd-ticket.is-active .nav-tab-icon .icon.pending {
-  fill: var(--ok-color);
+.hd-chip--open {
+  color: var(--hd-info);
+  background: var(--hd-info-soft);
 }
 
-.navigation .hd-ticket.is-active .nav-tab-icon .icon.closed {
-  fill: var(--supergood-color);
+.hd-chip--closed {
+  color: var(--hd-good);
+  background: var(--hd-good-soft);
 }
 
-.navigation-collapsed .hd-tickets {
+/* Account button and menu */
+
+.navigation .user-menu {
+  border-top: 1px solid var(--hd-line);
+}
+
+.user-menu .user .list-button {
+  gap: 10px;
+  justify-content: flex-start;
+  padding: 0 14px;
+}
+
+.navigation .user-menu > li .list-button::before {
+  inset: 6px;
+  border-radius: 8px;
+}
+
+.navigation .user-menu > li.is-active .list-button::before {
+  background: var(--hd-soft);
+}
+
+.navigation .user-menu > li .user-menu-icon {
+  fill: var(--hd-muted);
+}
+
+.navigation .user-menu > li:not(.user) {
+  flex: 0 0 56px;
+}
+
+.hd-account {
+  overflow: hidden;
+  min-width: 0;
+  text-align: left;
+}
+
+.hd-account b,
+.hd-account small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hd-account b {
+  color: var(--hd-ink);
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.hd-account small {
+  color: var(--hd-muted);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.user-menu .dropdown-nose {
   display: none;
 }
 
-.navigation-collapsed .hd-tickets + .tasks-navigation {
-  margin: 0;
-  border: 0;
+.navigation .user-menu .dropdown-menu {
+  right: 8px;
+  bottom: 62px;
+  left: 8px;
+  width: auto;
+  padding: 6px;
+  border: 1px solid var(--hd-line);
+  border-radius: 8px;
+  background: var(--hd-surface);
+  box-shadow: 0 6px 24px rgba(31, 34, 38, 0.12);
 }
 
-/* Ticket buttons */
+.navigation .user-menu .dropdown-menu > li > a,
+.navigation .user-menu .dropdown-menu > li > div {
+  border-radius: 6px;
+  color: var(--hd-ink);
+}
+
+.navigation .user-menu .dropdown-menu > li:hover > a,
+.navigation .user-menu .dropdown-menu > li:hover > div {
+  color: var(--hd-ink);
+  background: var(--hd-soft);
+}
+
+.navigation-collapsed .hd-name,
+.navigation-collapsed .hd-account,
+.navigation-collapsed .hd-tickets,
+.navigation-collapsed .hd-new span,
+.navigation-collapsed .hd-card {
+  display: none;
+}
+
+.navigation-collapsed .navigation .hd-ticket .nav-tab-icon {
+  display: flex;
+}
+
+.navigation-collapsed .navigation .menu,
+.navigation-collapsed .hd-tickets + .tasks-navigation {
+  padding-right: 4px;
+  padding-left: 4px;
+}
+
+.navigation-collapsed .navigation .tasks-navigation .nav-tab {
+  padding: 10px 4px;
+}
+
+/* Hulas mark instead of Zammad's bird */
+
+.avatar.hd-system {
+  background: #fff url('/assets/hulas/hulas-mark.png') center / 62% no-repeat;
+}
+
+.poweredBy .icon-logo,
+.splash .icon-logo {
+  display: none;
+}
+
+.splash::before {
+  width: 64px;
+  height: 45px;
+  margin-right: 16px;
+  background: url('/assets/hulas/hulas-mark.png') center / contain no-repeat;
+  content: '';
+}
+
+.btn--success,
+.btn--success:hover,
+.btn--success:active {
+  background: var(--hulas-action);
+}
+
+/* Ticket lists */
+
+.overviews > .sidebar {
+  width: 230px;
+  padding: 16px 12px;
+}
+
+.overviews > .sidebar .nav-pills > li > a,
+.overviews > .sidebar .nav-pills > li.active > a {
+  margin: 0 0 2px;
+  padding: 9px 12px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--hd-ink);
+}
+
+.overviews > .sidebar .nav-pills > li > a:hover {
+  background: var(--hd-soft);
+}
+
+.overviews > .sidebar .nav-pills > li.active > a {
+  color: var(--hd-accent-text);
+  font-weight: 500;
+  background: var(--hd-accent-soft);
+}
+
+.overviews > .sidebar .nav-pills > li.active > a .badge {
+  color: inherit;
+}
+
+.overviews .table-overview .table {
+  overflow: hidden;
+  border: 1px solid var(--hd-line);
+  border-radius: 8px;
+  background: var(--hd-surface);
+}
+
+.overviews .table-overview .table td {
+  color: var(--hd-ink);
+}
+
+/* Ticket page */
+
+.ticketZoom .ticketZoom-controls {
+  position: absolute;
+  z-index: 2;
+  top: 16px;
+  right: 76px;
+  margin: 0;
+  padding: 0;
+}
+
+.ticketZoom .ticketZoom-header {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 18px 21px 0;
+}
+
+.ticketZoom-header > .vertical {
+  display: block;
+}
+
+.ticketZoom-header .js-avatar,
+.ticketZoom-header .js-avatar-organization,
+.ticketZoom-header .task-subline:not(.ticket-meta-checklist-details) {
+  display: none;
+}
+
+.ticketZoom-header .ticket-title {
+  max-width: none;
+  padding: 0 110px 0 0;
+}
+
+.ticketZoom-header .ticket-title-update {
+  margin: 0 0 12px -7px;
+  color: var(--hd-ink);
+  font-size: 22px;
+  line-height: 30px;
+  text-align: left;
+}
+
+.hd-summary {
+  border: 1px solid var(--hd-line);
+  border-radius: 8px;
+  background: var(--hd-surface);
+}
+
+.hd-summary-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px;
+}
+
+.hd-summary-number {
+  margin-right: 4px;
+  color: var(--hd-ink);
+  font-weight: 500;
+}
+
+.hd-owner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  color: var(--hd-muted);
+}
+
+.hd-owner b {
+  color: var(--hd-ink);
+  font-weight: 500;
+}
+
+.hd-steps {
+  display: flex;
+  margin: 0 18px 16px;
+  padding: 3px;
+  border-radius: 8px;
+  color: var(--hd-muted);
+  list-style: none;
+  background: var(--hd-soft);
+}
+
+.hd-steps li {
+  flex: 1;
+  border-radius: 6px;
+  line-height: 28px;
+  text-align: center;
+}
+
+.hd-steps .is-current {
+  font-weight: 500;
+}
+
+.hd-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px 24px;
+  margin: 0;
+  padding: 16px 18px;
+  border-top: 1px solid var(--hd-line);
+}
+
+.hd-details dt {
+  color: var(--hd-muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.hd-details dd {
+  margin: 0;
+  color: var(--hd-ink);
+  overflow-wrap: anywhere;
+}
+
+.ticketZoom .ticket-article {
+  margin-top: 28px;
+}
+
+.ticketZoom .textBubble {
+  border-radius: 8px;
+}
+
+.ticketZoom .ticket-article-item:not(.is-internal) .textBubble {
+  border-color: var(--hd-line);
+  background: var(--hd-surface);
+}
+
+.ticketZoom .ticket-article-item.customer:not(.is-internal) .textBubble {
+  border-color: transparent;
+  background: var(--hd-info-soft);
+}
+
+.btn,
+.form-control {
+  border-radius: 6px;
+}
+
+.btn--split--first {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.btn--split--last {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
 
 .hd-actions {
   display: flex;
   gap: 8px;
   margin-right: 8px;
+}
+
+.hd-actions [data-action='Take it'] {
+  display: none;
 }
 
 /* Dashboard */
@@ -303,16 +741,16 @@
 .hd-segments {
   display: flex;
   overflow: hidden;
-  border: 1px solid var(--border-alt);
-  border-radius: 5px;
-  background: var(--background-secondary);
+  border: 1px solid var(--hd-line);
+  border-radius: 8px;
+  background: var(--hd-surface);
 }
 
 .hd-segment {
   height: 34px;
   padding: 0 13px;
   border: 0;
-  border-right: 1px solid var(--border-alt);
+  border-right: 1px solid var(--hd-line);
   color: var(--hd-muted);
   white-space: nowrap;
   background: none;
@@ -355,10 +793,10 @@
 .hd-filters input {
   height: 36px;
   padding: 0 10px;
-  border: 1px solid var(--border-alt);
-  border-radius: 5px;
+  border: 1px solid var(--hd-line);
+  border-radius: 8px;
   color: var(--hd-ink);
-  background: var(--background-secondary);
+  background: var(--hd-surface);
 }
 
 :root[data-theme='dark'] .hd-filters select,
@@ -386,9 +824,9 @@
 
 .hd-now,
 .hd-panel {
-  border: 1px solid var(--border-alt);
-  border-radius: 6px;
-  background: var(--background-secondary);
+  border: 1px solid var(--hd-line);
+  border-radius: 8px;
+  background: var(--hd-surface);
 }
 
 .hd-now {
@@ -400,7 +838,7 @@
 .hd-figure {
   display: block;
   padding: 14px 20px;
-  border-right: 1px solid var(--border-alt);
+  border-right: 1px solid var(--hd-line);
   color: var(--hd-muted);
 }
 
@@ -420,7 +858,7 @@
 a.hd-figure:hover {
   color: var(--hd-ink);
   text-decoration: none;
-  background: var(--background-secondary-hover);
+  background: var(--hd-soft);
 }
 
 .hd-figure.is-alert strong {
@@ -502,7 +940,7 @@ a.hd-figure:hover {
   right: 0;
   left: 0;
   height: 1px;
-  background: var(--border);
+  background: var(--hd-line);
 }
 
 .hd-line b {
@@ -533,7 +971,7 @@ a.hd-figure:hover {
 }
 
 .hd-slot:hover {
-  background: var(--background-modifier-accent);
+  background: var(--hd-soft);
 }
 
 .hd-column {
@@ -558,7 +996,7 @@ a.hd-figure:hover {
   position: absolute;
   bottom: 100%;
   padding: 8px 12px;
-  border-radius: 5px;
+  border-radius: 8px;
   color: #fff;
   font-size: 13px;
   white-space: nowrap;
@@ -600,7 +1038,7 @@ a.hd-figure:hover {
 
 button.hd-bar:hover,
 .hd-bar.is-active {
-  background: var(--background-modifier-accent);
+  background: var(--hd-soft);
 }
 
 .hd-bar i {
@@ -631,7 +1069,7 @@ button.hd-bar:hover,
 .hd-table th,
 .hd-table td {
   padding: 10px 12px 10px 0;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--hd-line);
   text-align: left;
   vertical-align: top;
 }
@@ -724,14 +1162,65 @@ button.hd-bar:hover,
 }
 
 @media (max-width: 767px) {
-  .navigation:not(.is-not-collapsed) .hd-new {
-    margin: 10px 6px;
-  }
-
   .navigation:not(.is-not-collapsed) .hd-name,
+  .navigation:not(.is-not-collapsed) .hd-account,
   .navigation:not(.is-not-collapsed) .hd-tickets,
+  .navigation:not(.is-not-collapsed) .hd-card,
   .navigation:not(.is-not-collapsed) .hd-new span {
     display: none;
+  }
+
+  .navigation:not(.is-not-collapsed) .hd-ticket .nav-tab-icon {
+    display: flex;
+  }
+
+  .navigation:not(.is-not-collapsed) .menu,
+  .navigation:not(.is-not-collapsed) .hd-tickets + .tasks-navigation,
+  .navigation:not(.is-not-collapsed) > .search {
+    padding-right: 4px;
+    padding-left: 4px;
+  }
+
+  .navigation:not(.is-not-collapsed) .tasks-navigation .nav-tab {
+    width: auto;
+    padding: 10px 4px;
+  }
+
+  .navigation:not(.is-not-collapsed) > .search:not(.focused) input[type='search'] {
+    padding: 0;
+    color: transparent;
+  }
+
+  .navigation:not(.is-not-collapsed) > .search:not(.focused) input[type='search']::placeholder {
+    color: transparent;
+  }
+
+  .navigation:not(.is-not-collapsed) > .search .icon-magnifier {
+    left: 12px;
+  }
+
+  .ticketZoom .ticketZoom-controls {
+    display: none;
+  }
+
+  .ticketZoom .ticketZoom-header {
+    padding: 14px 10px 0;
+  }
+
+  .ticketZoom-header .ticket-title {
+    padding: 0;
+  }
+
+  .hd-owner {
+    margin-left: 0;
+  }
+
+  .hd-steps {
+    font-size: 12px;
+  }
+
+  .hd-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .hd-segment {
@@ -748,7 +1237,7 @@ button.hd-bar:hover,
   }
 
   .hd-figure {
-    border-bottom: 1px solid var(--border-alt);
+    border-bottom: 1px solid var(--hd-line);
   }
 
   .hd-table--list th:nth-child(3),

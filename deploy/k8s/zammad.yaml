@@ -76,6 +76,7 @@ spec:
             - { name: addon, mountPath: /opt/zammad/app/policies/controllers/hulas_dashboard_controller_policy.rb, subPath: hulas_dashboard_controller_policy.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/config/routes/hulas.rb, subPath: hulas_routes.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/config/initializers/hulas.rb, subPath: hulas_initializer.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_auto_assign.rb, subPath: hulas_auto_assign.rb, readOnly: true }
         - name: scheduler
           image: *image
           args: [zammad-scheduler]
@@ -84,7 +85,11 @@ spec:
           resources:
             requests: { cpu: 100m, memory: 512Mi }
             limits: { memory: 1536Mi }
-          volumeMounts: *mounts
+          volumeMounts:
+            - { name: storage, mountPath: /opt/zammad/storage }
+            - { name: backups, mountPath: /var/tmp/zammad, readOnly: true }
+            # Tickets from emails are created here.
+            - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_auto_assign.rb, subPath: hulas_auto_assign.rb, readOnly: true }
         - name: websocket
           image: *image
           args: [zammad-websocket]

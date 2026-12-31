@@ -110,7 +110,7 @@ state = ->(name) { { 'value' => Ticket::State.find_by!(name: name).id.to_s } }
   save(Macro, name, { perform: perform, ux_flow_next_up: 'none' })
 end
 
-list = lambda do |name, link, prio, condition, columns = %w[title customer help_topic owner created_at]|
+list = lambda do |name, link, prio, condition, columns = %w[title customer help_topic priority owner created_at]|
   overview = Overview.find_by(link: link) || Overview.new(link: link)
   overview.update!(
     name: name, prio: prio, role_ids: [agent.id], condition: condition, active: true, created_by_id: 1, updated_by_id: 1,
@@ -129,7 +129,7 @@ list.call('My tickets', 'my_assigned', 20, {
           })
 list.call('SAP B1', 'sap_b1', 30, {
             'ticket.state_id' => open_states, 'ticket.help_topic' => { 'operator' => 'is', 'value' => ['sap'] }
-          }, %w[title customer sap_area owner created_at])
+          }, %w[title customer sap_area priority owner created_at])
 list.call('Waiting', 'waiting', 40, { 'ticket.state_id' => waiting })
 list.call('All open', 'all_open', 50, { 'ticket.state_id' => open_states })
 Overview.where(link: %w[my_pending_reached my_subscribed_tickets all_pending_reached all_escalated my_replacement_tickets my_organization_tickets])

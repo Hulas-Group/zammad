@@ -24,11 +24,13 @@ configMapGenerator:
       - addon/hulas_dashboard_controller_policy.rb
       - addon/hulas_routes.rb
       - addon/hulas_initializer.rb
+      - addon/hulas_auto_assign.rb
   - name: zammad-addon-web
     files:
       - addon/web/hulas.js
       - addon/web/hulas.css
       - addon/web/hulas-mark.png
+      - addon/web/hulas-icon.png
       - addon/web/hulas-logo.png
 images:
   # The one place to change Zammad's version.

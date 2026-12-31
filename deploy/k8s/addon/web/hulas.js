@@ -602,6 +602,113 @@
     })
   }
 
+  function chip(label, kind) {
+    return '<span class="hd-chip hd-chip--' + esc(kind) + '">' + esc(label) + '</span>'
+  }
+
+  function optionLabel(name, value) {
+    var attribute = _.findWhere(App.Ticket.configure_attributes, { name: name })
+    var options = (attribute && (attribute.historical_options || attribute.options)) || {}
+    if (!value) return ''
+    if (!_.isArray(options)) return options[value] || value
+    var option = _.findWhere(options, { value: value })
+    return option ? option.name : value
+  }
+
+  var STEPS = [
+    { key: 'new', label: 'New' },
+    { key: 'open', label: __('In progress') },
+    { key: 'pending', label: 'Waiting' },
+    { key: 'closed', label: 'Solved' },
+  ]
+
+  function stepOf(ticket) {
+    var state = App.TicketState.findNative(ticket.state_id)
+    var type = state && App.TicketStateType.findNative(state.state_type_id)
+    var name = type ? type.name : 'open'
+    if (name === 'new') return 'new'
+    if (name.indexOf('pending') === 0) return 'pending'
+    return name === 'closed' || name === 'merged' ? 'closed' : 'open'
+  }
+
+  function facts(ticket) {
+    var priority = App.TicketPriority.findNative(ticket.priority_id)
+    var severity = priority ? priority.name.replace(/^\d+\s+/, '') : ''
+    var step = stepOf(ticket)
+    var created = new Date(ticket.created_at)
+
+    return {
+      number: ticket.number,
+      title: ticket.title,
+      step: step,
+      state: _.findWhere(STEPS, { key: step }).label,
+      severity: severity.charAt(0).toUpperCase() + severity.slice(1),
+      stuck: ticket.can_work === 'no' && step !== 'closed',
+      topic: [
+        optionLabel('help_topic', ticket.help_topic),
+        optionLabel('sap_area', ticket.sap_area),
+      ]
+        .filter(Boolean)
+        .join(', '),
+      date: bucketLabel(isoDate(created), 'day'),
+      agent: App.User.current().permission('ticket.agent'),
+    }
+  }
+
+  function summary(ticket) {
+    var data = facts(ticket)
+    var agent = ticket.currentView() !== 'customer'
+    var owner = ticket.owner_id > 1 && App.User.findNative(ticket.owner_id)
+    var mine = ticket.owner_id === App.Session.get('id')
+    var customer = App.User.findNative(ticket.customer_id)
+    var source = App.TicketArticleType.findNative(ticket.create_article_type_id)
+    var sources = { email: 'Email', web: __('Web form'), phone: 'Phone', note: 'Note' }
+    var rows = [
+      [__('Requested by'), customer && customer.displayName()],
+      ['Email', customer && customer.email],
+      ['Phone', customer && (customer.phone || customer.mobile)],
+      [__('Help topic'), optionLabel('help_topic', ticket.help_topic)],
+      [__('Part of SAP'), optionLabel('sap_area', ticket.sap_area)],
+      [__('Can still work'), optionLabel('can_work', ticket.can_work)],
+      ['Created', App.i18n.translateTimestamp(ticket.created_at)],
+      [__('Last change'), App.i18n.translateTimestamp(ticket.updated_at)],
+      [__('Came in by'), source && (sources[source.name] || source.name)],
+    ]
+    if (!agent) rows = rows.slice(3, 8)
+
+    return (
+      '<section class="hd-summary" aria-label="Ticket details"><div class="hd-summary-top"><span class="hd-summary-number">#' +
+      esc(data.number) +
+      '</span>' +
+      (agent ? chip(data.severity, data.severity.toLowerCase()) : '') +
+      (data.stuck ? chip(__("Can't work"), 'stuck') : '') +
+      '<span class="hd-owner"><span>Assigned to <b>' +
+      esc(owner ? owner.displayName() : 'nobody yet') +
+      '</b></span>' +
+      (agent && !mine && ticket.editable()
+        ? '<button type="button" class="hd-take">Take it</button>'
+        : '') +
+      '</span></div><ol class="hd-steps">' +
+      STEPS.map(function (step) {
+        var current = step.key === data.step
+        return (
+          '<li' +
+          (current ? ' class="is-current hd-chip--' + step.key + '" aria-current="step"' : '') +
+          '>' +
+          step.label +
+          '</li>'
+        )
+      }).join('') +
+      '</ol><dl class="hd-details">' +
+      rows
+        .map(function (row) {
+          return '<div><dt>' + row[0] + '</dt><dd>' + esc(row[1] || '–') + '</dd></div>'
+        })
+        .join('') +
+      '</dl></section>'
+    )
+  }
+
   function install() {
     App.Dashboard.prototype.render = function () {
       if (this.hulas) this.hulas.release()
@@ -651,38 +758,102 @@
         }
         return result
       }
+      var { renderPersonal } = Navigation.prototype
+      Navigation.prototype.renderPersonal = function () {
+        var result = renderPersonal.apply(this, arguments)
+        var user = App.User.current()
+        if (user) {
+          var role = 'Employee'
+          if (this.permissionCheck('ticket.agent')) role = __('IT support')
+          if (this.permissionCheck('admin')) role = 'Administrator'
+          $('<span class="hd-account"></span>')
+            .append($('<b></b>').text(user.displayName()), $('<small></small>').text(role))
+            .insertAfter(this.el.find('.user-menu .js-avatar'))
+        }
+        return result
+      }
+      // The side list already shows opened tickets, and the other links lead to Zammad's own pages.
+      Navigation.prototype.recentViewNavbarItemsRebuild = function () {}
+      var personal = App.Config.get('NavBarRight')
+      delete personal.admin_docs
+      delete personal.agent_docs
+      delete personal.KeyboardShortcuts
+      personal.Profile.name = __('My settings')
       App.Config.get('TicketOverview', 'NavBar').name = __('Ticket Overviews')
     }
 
-    // The side list shows each ticket's severity and state below its title.
+    // The side list shows each ticket as a small card.
     var zoomMeta = App.TicketZoom.prototype.meta
     App.TicketZoom.prototype.meta = function () {
       var meta = zoomMeta.apply(this, arguments)
-      var ticket =
-        this.ticket_id && App.Ticket.exists(this.ticket_id) && App.Ticket.findNative(this.ticket_id)
-      var priority = ticket && App.TicketPriority.findNative(ticket.priority_id)
-      var state = ticket && App.TicketState.findNative(ticket.state_id)
-      if (!priority || !state || !App.User.current().permission('ticket.agent')) return meta
-
-      var severity = priority.name.replace(/^\d+\s+/, '')
-      meta.severity = severity.charAt(0).toUpperCase() + severity.slice(1)
-      meta.details =
-        state.name + (ticket.can_work === 'no' && meta.iconClass !== 'closed' ? ", can't work" : '')
+      if (this.ticket_id && App.Ticket.exists(this.ticket_id)) {
+        meta.card = facts(App.Ticket.findNative(this.ticket_id))
+      }
       return meta
     }
     var TASK_ITEM = 'app/views/widget/task_item'
     var taskItem = window.JST[TASK_ITEM]
     window.JST[TASK_ITEM] = function (params) {
       var html = taskItem.apply(this, arguments)
-      var { meta } = params.item
-      if (!meta.severity) return html
+      var { card } = params.item.meta
+      if (!card) return html
 
       var row = $('<div>').html(html)
-      row.children('a').addClass('hd-ticket hd-ticket--' + meta.severity.toLowerCase())
+      row.children('a').addClass('hd-ticket')
       row
         .find('.nav-tab-name')
-        .append('<small><b>' + esc(meta.severity) + '</b> ' + esc(meta.details) + '</small>')
+        .removeClass('u-textTruncate')
+        .html(
+          '<span class="hd-card"><span class="hd-card-line"><span>#' +
+            esc(card.number) +
+            '</span>' +
+            chip(card.state, card.step) +
+            '<time>' +
+            esc(card.date) +
+            '</time></span><span class="hd-card-title">' +
+            esc(card.title) +
+            '</span><span class="hd-card-line">' +
+            (card.agent ? chip(card.severity, card.severity.toLowerCase()) : '') +
+            (card.stuck ? chip(__("Can't work"), 'stuck') : '') +
+            '<span>' +
+            esc(card.topic) +
+            '</span></span></span>',
+        )
       return row.html()
+    }
+
+    // Number, progress and details above the conversation.
+    var Meta = App.TicketZoomMeta.prototype
+    Meta.observe = $.extend({}, Meta.observe, {
+      title: true,
+      state_id: true,
+      priority_id: true,
+      owner_id: true,
+      customer_id: true,
+      help_topic: true,
+      sap_area: true,
+      can_work: true,
+    })
+    var renderMeta = Meta.render
+    Meta.render = function (ticket) {
+      var result = renderMeta.apply(this, arguments)
+      this.el.append(summary(ticket))
+      this.el.find('.hd-take').on('click', function () {
+        $(this).prop('disabled', true)
+        $(this).closest('.content').find('.hd-actions [data-action="Take it"]').trigger('click')
+      })
+      return result
+    }
+
+    // Actions by the system itself showed Zammad's bird.
+    window.JST['app/views/avatar_system'] = function (params) {
+      return '<span class="avatar hd-system ' + esc((params && params.cssClass) || '') + '"></span>'
+    }
+
+    // White unless somebody chooses dark mode for themselves.
+    var Theme = App.Config.get('theme', 'Plugins')
+    Theme.prototype.auto = function () {
+      return 'light'
     }
 
     var BUTTONS = [__('Take it'), __('Waiting for user'), 'Solved']
@@ -708,9 +879,9 @@
             return item.name === name
           })
           if (!macro) return
-          if (name === 'Take it' && ticket.owner_id === App.Session.get('id')) return
           if (closed && name !== __('Take it')) return
           $('<button type="button" class="btn"></button>')
+            .attr('data-action', name)
             .text(name)
             .on('click', function (e) {
               self.macroCallback(e, macro)
@@ -722,6 +893,8 @@
       }
     }
   }
+
+  document.documentElement.dataset.theme = 'light'
 
   // Loaded before Zammad's own script. Zammad may start as soon as that script has run,
   // so the changes are applied at the moment it calls App.Run.
