@@ -1,0 +1,148 @@
+# Copyright (C) 2012-2026 Zammad Foundation, https://zammad-foundation.org/
+
+# Hulas helpdesk: ticket form, lists and replies for SAP B1 support. Safe to run again.
+
+UserInfo.current_user_id = 1
+
+agent    = Role.find_by!(name: 'Agent')
+customer = Role.find_by!(name: 'Customer')
+
+def field(name, display, position, options, screens)
+  ObjectManager::Attribute.add(
+    force: true, object: 'Ticket', name: name, display: display, data_type: 'select',
+    data_option: { options: options, default: '', nulloption: true, null: true, multiple: false, translate: false, maxlength: 255 },
+    active: true, screens: screens, position: position, created_by_id: 1, updated_by_id: 1,
+    to_create: Ticket.column_names.exclude?(name), to_migrate: false, to_delete: false
+  )
+end
+
+ask     = { 'shown' => true, 'required' => true, 'item_class' => 'column' }
+offer   = { 'shown' => true, 'required' => false, 'item_class' => 'column' }
+hidden  = { 'shown' => false, 'required' => false, 'item_class' => 'column' }
+screens = lambda do |on_create_customer, other|
+  { 'create_middle' => { 'ticket.customer' => on_create_customer, 'ticket.agent' => other }, 'edit' => { 'ticket.agent' => other } }
+end
+
+field('help_topic', 'What do you need help with?', 30, {
+        'sap' => 'SAP B1', 'computer' => 'Computer or laptop', 'email' => 'Email or Teams',
+        'network' => 'Internet or Wi-Fi', 'printer' => 'Printer', 'other' => 'Something else'
+      }, screens.call(ask, offer))
+field('sap_area', 'Which part of SAP?', 31, {
+        'sales' => 'Sales', 'purchasing' => 'Purchasing', 'stock' => 'Stock', 'accounts' => 'Accounts',
+        'production' => 'Production', 'login' => 'Cannot log in', 'slow' => 'Slow or frozen', 'unsure' => 'Not sure'
+      }, screens.call(hidden, hidden))
+field('can_work', 'Can you still work?', 32, {
+        'yes' => 'Yes', 'partly' => 'Partly', 'no' => "No, I'm stuck"
+      }, screens.call(ask, offer))
+ObjectManager::Attribute.migration_execute
+
+def save(model, name, attributes)
+  model.find_or_initialize_by(name: name).update!(created_by_id: 1, updated_by_id: 1, active: true, **attributes)
+end
+
+save(CoreWorkflow, 'Hulas: ask for the SAP area', {
+       object:             'Ticket',
+       condition_selected: { 'ticket.help_topic' => { 'operator' => 'is', 'value' => ['sap'] } },
+       perform:            { 'ticket.sap_area' => { 'operator' => 'show', 'show' => 'true' } },
+     })
+save(CoreWorkflow, 'Hulas: hide the state from staff', {
+       object:             'Ticket',
+       condition_selected: { 'session.role_ids' => { 'operator' => 'is', 'value' => [customer.id.to_s] } },
+       perform:            { 'ticket.state_id' => { 'operator' => 'hide', 'hide' => 'true' } },
+     })
+
+created = { 'ticket.action' => { 'operator' => 'is', 'value' => 'create' } }
+rule    = { activator: 'action', execution_condition_mode: 'selective' }
+save(Trigger, 'Hulas: high priority when stuck', {
+       **rule,
+       condition: { **created, 'ticket.can_work' => { 'operator' => 'is', 'value' => ['no'] } },
+       perform:   { 'ticket.priority_id' => { 'value' => Ticket::Priority.find_by!(name: '3 high').id.to_s } },
+     })
+save(Trigger, 'Hulas: SAP emails get the SAP topic', {
+       **rule,
+       condition: {
+         **created,
+         'article.type_id' => { 'operator' => 'is', 'value' => [Ticket::Article::Type.find_by!(name: 'email').id.to_s] },
+         'ticket.title'    => { 'operator' => 'matches regex', 'value' => '(^|[^a-zA-Z])[Ss][Aa][Pp]([^a-zA-Z]|$)' },
+       },
+       perform:   { 'ticket.help_topic' => { 'value' => 'sap' } },
+     })
+
+reply = Trigger.find_by(name: 'auto reply (on new tickets)')
+reply&.update!(perform: { 'notification.email' => {
+                 'recipient' => 'article_last_sender',
+                 'subject'   => 'We got your request',
+                 'body'      => <<~'HTML',
+                   <div>Hello,</div><br/>
+                   <div>We have received your request. Your ticket number is <b>#{ticket.number}</b>.</div><br/>
+                   <div>To help us fix it faster, please reply to this email with:</div>
+                   <ul>
+                   <li>a screenshot of the whole window, including any message at the bottom</li>
+                   <li>what you were trying to do, for example "add a sales order"</li>
+                   <li>the document number, if there is one</li>
+                   </ul>
+                   <div>Already sent these? Then you do not need to do anything.</div><br/>
+                   <div>#{config.product_name}</div>
+                 HTML
+               } })
+
+{
+  'Ask for a screenshot' => ['screenshot', 'Could you please send us a screenshot of the whole SAP window? The message in the bar at the very bottom helps us most.<br><br>On Windows, press <b>Windows + Shift + S</b>, mark the window, then press <b>Ctrl + V</b> in your reply.'],
+  'Ask for the document' => ['document', 'Which document is this about? Please send us its type and number, for example "Sales Order 1234", and the company you are logged in to.'],
+  'Ask to log in again'  => ['relogin', 'Please close SAP B1 completely, open it again and try once more. Does the same message appear?'],
+  'Solved'               => ['solved', 'This should be working now. Please try again. If it still does not work, just reply to this message.'],
+}.each do |name, (keyword, text)|
+  save(TextModule, name, { keywords: keyword, content: "Hello,<br><br>#{text}<br><br>" })
+end
+
+# The dashboard add-on shows these three as buttons inside a ticket.
+me = { 'pre_condition' => 'current_user.id', 'value' => '' }
+state = ->(name) { { 'value' => Ticket::State.find_by!(name: name).id.to_s } }
+{
+  'Take it'          => { 'ticket.owner_id' => me, 'ticket.state_id' => state.call('open') },
+  'Waiting for user' => {
+    'ticket.owner_id'     => me,
+    'ticket.state_id'     => state.call('pending reminder'),
+    'ticket.pending_time' => { 'operator' => 'relative', 'value' => '2', 'range' => 'day' },
+  },
+  'Solved'           => { 'ticket.owner_id' => me, 'ticket.state_id' => state.call('closed') },
+}.each do |name, perform|
+  save(Macro, name, { perform: perform, ux_flow_next_up: 'none' })
+end
+
+list = lambda do |name, link, prio, condition, columns = %w[title customer help_topic owner created_at]|
+  overview = Overview.find_by(link: link) || Overview.new(link: link)
+  overview.update!(
+    name: name, prio: prio, role_ids: [agent.id], condition: condition, active: true, created_by_id: 1, updated_by_id: 1,
+    order: { 'by' => 'created_at', 'direction' => 'ASC' },
+    view: { 's' => columns, 'view_mode_default' => 's' }
+  )
+end
+
+open_states = { 'operator' => 'is', 'value' => Ticket::State.by_category_ids(:open).map(&:to_s) }
+waiting     = { 'operator' => 'is', 'value' => [Ticket::State.find_by!(name: 'pending reminder').id.to_s] }
+list.call('New, nobody assigned', 'all_unassigned', 10, {
+            'ticket.state_id' => open_states, 'ticket.owner_id' => { 'operator' => 'is', 'pre_condition' => 'not_set' }
+          })
+list.call('My tickets', 'my_assigned', 20, {
+            'ticket.state_id' => open_states, 'ticket.owner_id' => { 'operator' => 'is', 'pre_condition' => 'current_user.id' }
+          })
+list.call('SAP B1', 'sap_b1', 30, {
+            'ticket.state_id' => open_states, 'ticket.help_topic' => { 'operator' => 'is', 'value' => ['sap'] }
+          }, %w[title customer sap_area owner created_at])
+list.call('Waiting', 'waiting', 40, { 'ticket.state_id' => waiting })
+list.call('All open', 'all_open', 50, { 'ticket.state_id' => open_states })
+Overview.where(link: %w[my_pending_reached my_subscribed_tickets all_pending_reached all_escalated my_replacement_tickets my_organization_tickets])
+  .find_each { |overview| overview.update!(active: false) }
+
+Setting.set('ui_ticket_create_available_types', %w[phone-in email-out])
+User.find_by(login: 'nicole.braun@zammad.org')&.update!(active: false)
+
+twelve_hours = 12.hours.to_i.to_s
+Setting.set('session_timeout', %w[default admin ticket.agent ticket.customer].index_with(twelve_hours))
+Setting.set('user_create_account', false)
+Setting.set('api_password_access', false)
+Setting.set('two_factor_authentication_method_authenticator_app', true)
+Setting.set('two_factor_authentication_enforce_role_ids', [Role.find_by!(name: 'Admin').id])
+
+puts 'Done. Restart Zammad to load the new form fields.'

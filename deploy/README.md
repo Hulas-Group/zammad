@@ -1,7 +1,8 @@
 # Hulas helpdesk: production
 
 Zammad with daily backups, run as pods on the RKE2 server. The files are in `deploy/k8s`, one per part.
-It runs the official Zammad image, so code changes in this repository do not affect it.
+It runs the official Zammad image plus the small add-on in `deploy/k8s/addon`. Other code changes in
+this repository do not affect it.
 
 ## Install
 
@@ -63,6 +64,26 @@ Under Admin > Users, add each person with the role Agent and Full access to IT S
 Agents get a mail for every new ticket by default. For mails about replies on other people's
 tickets too, each person changes their own notification settings in their profile.
 
+## Hulas look, dashboard and SAP B1 form
+
+There are two parts:
+
+- `deploy/k8s/addon`: the dashboard, colours, logo and ticket buttons. Kubernetes mounts these files
+  into the official Zammad image, and `kubectl apply -k deploy/k8s` installs them.
+- `deploy/customize.rb`: the ticket form, lists, ready-made replies, button actions and security
+  settings. It overwrites the auto-reply and the default lists, and makes administrators use a phone
+  code at sign-in. Existing tickets stay. Make a backup, then run it once:
+
+  ```sh
+  kubectl -n helpdesk exec -i deploy/zammad -c rails -- bundle exec rails r - < deploy/customize.rb
+  kubectl -n helpdesk rollout restart deploy/zammad
+  ```
+
+  Running it again resets later changes to the things it sets up.
+
+If the add-on ever breaks after an update, remove its mounts from `deploy/k8s/zammad.yaml` and apply
+again. Zammad then shows its normal screens.
+
 ## Daily use
 
 | Task | Command |
@@ -109,3 +130,5 @@ If the restore job fails, read `kubectl -n helpdesk logs job/restore` before sta
 1. Make a backup with the command above.
 2. Read the release notes, then change the Zammad version in `deploy/k8s/kustomization.yaml`.
 3. Run `kubectl apply -k deploy/k8s`. The site is down for a few minutes.
+4. Check the dashboard, the New ticket button and the buttons inside a ticket: the add-on changes
+   Zammad's own screens, so a new version can affect them.

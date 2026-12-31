@@ -68,7 +68,14 @@ spec:
           resources:
             requests: { cpu: 200m, memory: 512Mi }
             limits: { memory: 1536Mi }
-          volumeMounts: *mounts
+          volumeMounts:
+            - { name: storage, mountPath: /opt/zammad/storage }
+            - { name: backups, mountPath: /var/tmp/zammad, readOnly: true }
+            - { name: addon-web, mountPath: /opt/zammad/public/assets/hulas, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/app/controllers/hulas_dashboard_controller.rb, subPath: hulas_dashboard_controller.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/app/policies/controllers/hulas_dashboard_controller_policy.rb, subPath: hulas_dashboard_controller_policy.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/config/routes/hulas.rb, subPath: hulas_routes.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/config/initializers/hulas.rb, subPath: hulas_initializer.rb, readOnly: true }
         - name: scheduler
           image: *image
           args: [zammad-scheduler]
@@ -99,11 +106,15 @@ spec:
           resources:
             requests: { cpu: 20m, memory: 32Mi }
             limits: { memory: 128Mi }
-          volumeMounts: *mounts
+          volumeMounts:
+            - { name: storage, mountPath: /opt/zammad/storage }
+            - { name: addon-web, mountPath: /opt/zammad/public/assets/hulas, readOnly: true }
       volumes:
         - { name: storage, persistentVolumeClaim: { claimName: storage } }
         - { name: backups, persistentVolumeClaim: { claimName: backups } }
         - { name: setup, configMap: { name: zammad-setup } }
+        - { name: addon, configMap: { name: zammad-addon } }
+        - { name: addon-web, configMap: { name: zammad-addon-web } }
 ---
 apiVersion: v1
 kind: Service

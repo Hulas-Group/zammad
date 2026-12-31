@@ -16,7 +16,20 @@ resources:
 configMapGenerator:
   - name: zammad-setup
     files: [create_admin.rb]
-generatorOptions: { disableNameSuffixHash: true }
+    options: { disableNameSuffixHash: true }
+  # The Hulas look and dashboard. Their names carry a hash, so a change restarts Zammad by itself.
+  - name: zammad-addon
+    files:
+      - addon/hulas_dashboard_controller.rb
+      - addon/hulas_dashboard_controller_policy.rb
+      - addon/hulas_routes.rb
+      - addon/hulas_initializer.rb
+  - name: zammad-addon-web
+    files:
+      - addon/web/hulas.js
+      - addon/web/hulas.css
+      - addon/web/hulas-mark.png
+      - addon/web/hulas-logo.png
 images:
   # The one place to change Zammad's version.
   - name: ghcr.io/zammad/zammad
