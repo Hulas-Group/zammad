@@ -109,6 +109,62 @@
   white-space: nowrap;
 }
 
+.hd-bell {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  color: var(--hd-muted);
+  background: none;
+}
+
+.hd-bell:hover {
+  color: var(--hd-ink);
+  background: var(--hd-soft);
+}
+
+.hd-bell svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.hd-bell-name {
+  position: absolute;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+
+.hd-bell-count {
+  position: absolute;
+  top: 0;
+  left: 18px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  color: #fff;
+  background: #c42b1c;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
+}
+
+.hd-bell-count:empty {
+  display: none;
+}
+
 .navigation > .search .search-holder,
 .navigation > .search.focused .search-holder {
   flex: 0 0 100%;
@@ -2051,4 +2107,115 @@ button.hd-bar:hover,
 
 .hd-dialog .hd-hint + .hd-field {
   margin-top: 16px;
+}
+
+/* Notifications */
+
+.hd-allow {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 12px 17px 0;
+  color: var(--hd-muted);
+}
+
+.hd-allow .btn {
+  flex: none;
+}
+
+.hd-notices a {
+  display: block;
+  padding: 10px 17px;
+  border-top: 1px solid var(--hd-line);
+  color: var(--hd-ink);
+  overflow-wrap: anywhere;
+}
+
+.hd-notices a:hover {
+  background: var(--hd-soft);
+}
+
+.hd-notices .is-seen,
+.hd-notices time,
+.hd-notices p {
+  color: var(--hd-muted);
+}
+
+.hd-notices time {
+  display: block;
+  font-size: 12px;
+}
+
+.hd-notices p {
+  margin: 0;
+  padding: 16px 17px;
+}
+
+.hd-toasts {
+  position: fixed;
+  z-index: 1000;
+  top: 16px;
+  right: 16px;
+  display: grid;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+}
+
+.hd-toast {
+  display: flex;
+  align-items: flex-start;
+  border: 1px solid var(--hd-line);
+  border-radius: 8px;
+  color: var(--hd-ink);
+  background: var(--hd-surface);
+  box-shadow: 0 8px 24px rgba(31, 34, 38, 0.18);
+  transition:
+    opacity 200ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+.hd-toast.is-leaving {
+  opacity: 0;
+}
+
+.hd-toast a {
+  flex: 1;
+  min-width: 0;
+  padding: 12px 0 12px 14px;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.hd-toast b,
+.hd-notices b {
+  font-weight: 500;
+}
+
+.hd-toast button {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  background: none;
+}
+
+.hd-toast .icon {
+  width: 10px;
+  height: 10px;
+  fill: var(--hd-muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hd-toast {
+    transition: opacity 200ms ease;
+
+    @starting-style {
+      transform: none;
+    }
+  }
 }

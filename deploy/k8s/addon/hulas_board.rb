@@ -61,6 +61,17 @@ module HulasBoard
     ticket.owner_id     = user.id if ticket.owner_id == 1 && to != 'new'
   end
 
+  # The same email as an answer in the ticket.
+  def ask(ticket, text, user)
+    lines     = ERB::Util.html_escape(text).gsub("\n", '<br>')
+    signature = ticket.group.signature
+    signature = signature&.active ? NotificationFactory::Renderer.new(objects: { user: user, ticket: ticket }, template: signature.body).render : ''
+    Ticket::Article.create!(
+      ticket_id: ticket.id, internal: false, content_type: 'text/html', body: "<p>#{lines}</p>#{signature}", subject: ticket.title, to: ticket.customer.email,
+      type: Ticket::Article::Type.find_by!(name: ticket.customer.email.present? ? 'email' : 'note'), sender: Ticket::Article::Sender.find_by!(name: 'Agent'), preferences: { 'subtype' => 'reply' }
+    )
+  end
+
   # When each ticket came into its column, from the ticket history.
   def since(tickets)
     found = changes(tickets, %w[state vendor_step]).group(:o_id).maximum(:created_at)

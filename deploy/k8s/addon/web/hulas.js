@@ -1165,6 +1165,321 @@
     return Boolean(user && user.permission('hulas_vendor') && !user.permission('ticket.agent'))
   }
 
+  // What happened, as HTML. Zammad's own texts only say "updated".
+  function noticeText(kind, name, title, own) {
+    var ticket = '<b>' + esc(title) + '</b>'
+    var who = esc(name || '')
+    var texts = {
+      created: [who + ' created ' + ticket, ticket + ' was created'],
+      solved: [who + ' solved ' + ticket, ticket + ' is solved'],
+      waiting: [who + ' is waiting for an answer: ' + ticket, 'We wait for an answer: ' + ticket],
+      reopened: [who + ' opened ' + ticket + ' again', ticket + ' is open again'],
+      assigned: own
+        ? [who + ' assigned ' + ticket + ' to you', ticket + ' is assigned to you']
+        : [
+            (own === undefined ? 'An IT person now has ' : who + ' assigned ') + ticket,
+            'An IT person now has ' + ticket,
+          ],
+      reply: [who + ' answered: ' + ticket, 'New answer: ' + ticket],
+      note: [who + ' wrote a note: ' + ticket, 'New note: ' + ticket],
+      started: [who + ' started work on ' + ticket, 'Work has started on ' + ticket],
+      vendor: [who + ' wrote to you: ' + ticket, 'IT wrote to you: ' + ticket],
+      fixed: [who + ' says this is fixed: ' + ticket, 'The vendor says this is fixed: ' + ticket],
+    }[kind]
+    return texts && texts[who ? 0 : 1]
+  }
+
+  // Inside Zammad while it is in front, otherwise as a notification of the browser.
+  function showNotice(data) {
+    if (!document.hasFocus()) {
+      if (window.Notification && Notification.permission === 'granted') {
+        App.Event.trigger('notifyDesktop', { title: data.title, url: data.url })
+      }
+      return
+    }
+    if (data.url && window.location.hash === data.url) return
+    var box = $('.hd-toasts')
+    if (!box.length) box = $('<div class="hd-toasts" role="status"></div>').appendTo('body')
+    var toast = $('<div class="hd-toast"></div>').append(
+      $('<a></a>')
+        .attr('href', data.url || '#')
+        .html(data.html || esc(data.title)),
+      $('<button type="button" aria-label="Close"></button>').html(
+        App.Utils.icon('diagonal-cross'),
+      ),
+    )
+    var timer
+    var close = function () {
+      clearTimeout(timer)
+      toast.addClass('is-leaving')
+      setTimeout(function () {
+        toast.remove()
+      }, 160)
+    }
+    var wait = function () {
+      clearTimeout(timer)
+      timer = setTimeout(close, 7000)
+    }
+    toast.on('click', close).on('mouseenter focusin', function () {
+      clearTimeout(timer)
+    })
+    toast.on('mouseleave focusout', wait)
+    box.children().slice(0, -2).remove()
+    box.append(toast)
+    wait()
+  }
+
+  // Browsers only ask for permission after a click.
+  function addAllow(list) {
+    list.find('.hd-allow').remove()
+    if (!window.Notification || Notification.permission === 'granted') return
+    var blocked = Notification.permission === 'denied'
+    var row = $('<div class="hd-allow"></div>').insertAfter(
+      list.find('.popover-notificationsHeader'),
+    )
+    if (blocked) {
+      row.text('Your browser blocks notifications. Allow them in the site settings of the browser.')
+      return
+    }
+    $(
+      '<button type="button" class="btn">Turn on notifications</button><span>See news while you work in another window.</span>',
+    ).appendTo(row)
+    row.on('click', 'button', function () {
+      Notification.requestPermission().then(function () {
+        addAllow(list)
+      })
+    })
+  }
+
+  // The list of staff and vendors. IT has Zammad's own list.
+  function ownNotices(navigation) {
+    var known = null
+    var items = []
+    var el = $(
+      '<div class="popover popover--notifications right js-notificationsContainer" role="dialog" aria-label="Notifications"><div class="arrow"></div><div class="popover-notificationsHeader"><div class="popover-title">Notifications</div><div class="popover-notificationsActions"><button type="button" class="btn btn--text btn--subtle btn--no-margin js-read">Mark all as read</button><button type="button" class="btn btn--text btn--subtle btn--no-margin js-sound"></button></div></div><div class="popover-content hd-notices"></div></div>',
+    ).appendTo(navigation.appEl)
+    var url = function (item) {
+      return (isVendor() ? '#vendor/' : '#ticket/zoom/') + item.ticket_id
+    }
+    var text = function (item) {
+      return noticeText(item.kind, item.name, '#' + item.number + ' ' + item.title)
+    }
+    var draw = function () {
+      var unseen = _.where(items, { seen: false }).length
+      $('.js-notificationsCounter').text(unseen || '')
+      el.find('.js-read').toggleClass('hide', !unseen)
+      el.find('.js-sound').text(
+        App.OnlineNotification.soundEnabled() ? 'Turn sound off' : 'Turn sound on',
+      )
+      el.find('.hd-notices').html(
+        items
+          .map(function (item) {
+            return (
+              '<a href="' +
+              url(item) +
+              '"' +
+              (item.seen ? ' class="is-seen"' : '') +
+              '><span>' +
+              text(item) +
+              '</span>' +
+              App.ViewHelpers.humanTime(item.created_at) +
+              '</a>'
+            )
+          })
+          .join('') || '<p>No notifications</p>',
+      )
+    }
+    var mark = function (data, which) {
+      if (!which.length) return
+      which.forEach(function (item) {
+        item.seen = true
+      })
+      draw()
+      api('PUT', 'notices', data, null, function () {})
+    }
+    // An opened ticket counts as read.
+    var read = function () {
+      var found = window.location.hash.match(/^#(?:vendor|ticket\/zoom)\/(\d+)/)
+      var id = found && Number(found[1])
+      if (id) mark({ ticket_id: id }, _.where(items, { ticket_id: id, seen: false }))
+    }
+    var load = function () {
+      if (!App.Session.get()) return
+      api(
+        'GET',
+        'notices',
+        null,
+        function (answer) {
+          items = answer.filter(text)
+          var fresh = items.filter(function (item) {
+            return known && !known[item.id] && !item.seen
+          })
+          known = known || {}
+          items.forEach(function (item) {
+            known[item.id] = true
+          })
+          fresh.reverse().forEach(function (item) {
+            showNotice({
+              url: url(item),
+              html: text(item),
+              title: $('<i>').html(text(item)).text(),
+            })
+          })
+          if (fresh.length) App.OnlineNotification.play()
+          draw()
+          read()
+        },
+        function () {},
+      )
+    }
+    var later = _.debounce(load, 1500)
+    App.Event.bind('OnlineNotification::changed', later, 'hulas-notices')
+    App.Event.bind('ws:login', later, 'hulas-notices')
+    var widget = {
+      el: el,
+      user: App.Session.get('id'),
+      draw: draw,
+      shown: false,
+      show: function () {
+        widget.shown = true
+        el.addClass('is-visible')
+      },
+      hide: function () {
+        widget.shown = false
+        el.removeClass('is-visible')
+      },
+    }
+    el.on('click', function (e) {
+      e.stopPropagation()
+    })
+    el.on('click', '.hd-notices a', widget.hide)
+    el.on('click', '.js-read', function () {
+      mark({}, _.where(items, { seen: false }))
+    })
+    el.on('click', '.js-sound', function () {
+      var preferences = App.Session.get('preferences')
+      var sound = _.extend({}, preferences.notification_sound, {
+        enabled: !App.OnlineNotification.soundEnabled(),
+      })
+      preferences.notification_sound = sound
+      App.Ajax.request({
+        id: 'hulas-sound',
+        type: 'PUT',
+        url: App.Config.get('api_path') + '/users/preferences',
+        data: JSON.stringify({ notification_sound: sound }),
+        processData: true,
+      })
+      if (sound.enabled) App.OnlineNotification.play()
+      draw()
+    })
+    $(window)
+      .off('.hulas-notices')
+      .on('click.hulas-notices', widget.hide)
+      .on('hashchange.hulas-notices', read)
+      .on('keydown.hulas-notices', function (e) {
+        if (e.key === 'Escape') widget.hide()
+      })
+    draw()
+    load()
+    return widget
+  }
+
+  function installNotices() {
+    var { soundFile } = App.OnlineNotification
+    App.OnlineNotification.soundFile = function () {
+      var chosen = App.Session.get('preferences')
+      chosen = chosen && chosen.notification_sound && chosen.notification_sound.file
+      return chosen ? soundFile.call(this) : 'Bell.mp3'
+    }
+    var { activityMessage } = App.Ticket.prototype
+    App.Ticket.prototype.activityMessage = function (item) {
+      var kind = item && item.meta && item.meta.hulas
+      var owner = App.Ticket.exists(item && item.o_id) && App.Ticket.find(item.o_id).owner_id
+      var name = item && item.created_by_id !== 1 && item.created_by
+      return (
+        (kind &&
+          noticeText(
+            kind,
+            name ? name.displayName() : '',
+            item.title,
+            String(owner) === String(App.Session.get('id')),
+          )) ||
+        activityMessage.apply(this, arguments)
+      )
+    }
+    App.OnlineNotificationContentWidget.prototype.notifyDesktop = showNotice
+    // Without a first load, Zammad says nothing about the first notification after a page load.
+    var { createContainer } = App.OnlineNotificationWidget.prototype
+    App.OnlineNotificationWidget.prototype.createContainer = function () {
+      createContainer.apply(this, arguments)
+      if (App.Session.get() && !this.fetchedData) this.fetch()
+    }
+  }
+
+  // The list opens when the mouse is on the bell. A click keeps it open.
+  function addBell(navigation) {
+    var logo = navigation.el.find('.search .logo')
+    logo.removeClass('js-toggleNotifications').find('.js-notificationsCounter').remove()
+    var agent = navigation.permissionCheck('ticket.agent')
+    var notices = navigation.hulasNotices
+    if (notices && notices.user !== App.Session.get('id')) {
+      App.Event.unbindLevel('hulas-notices')
+      notices.el.remove()
+      navigation.hulasNotices = null
+      navigation.el.find('.hd-bell').remove()
+    }
+    if (navigation.el.find('.hd-bell').length) return
+    if (!agent && !navigation.permissionCheck(['ticket.customer', 'hulas_vendor'])) return
+    var list = function () {
+      return agent ? navigation.notificationWidget : navigation.hulasNotices
+    }
+    var open = function () {
+      list().show()
+      addAllow(list().el)
+    }
+    var hovered = false
+    var timer
+    var later = function (wait, todo) {
+      clearTimeout(timer)
+      timer = setTimeout(todo, wait)
+    }
+    var leave = function () {
+      later(300, function () {
+        if (hovered && list()) list().hide()
+        hovered = false
+      })
+    }
+    $(
+      '<button type="button" class="hd-bell" title="Notifications"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7M10 20.5h4"/></svg><span class="hd-bell-name">Notifications</span><span class="hd-bell-count js-notificationsCounter"></span></button>',
+    )
+      .insertBefore(navigation.el.find('.global-search-menu'))
+      .on('click', function (e) {
+        e.stopPropagation()
+        clearTimeout(timer)
+        if (!list().shown) open()
+        else if (!hovered) list().hide()
+        hovered = false
+      })
+      .on('pointerenter', function (e) {
+        if (e.originalEvent.pointerType !== 'mouse') return
+        later(150, function () {
+          if (list().shown) return
+          hovered = true
+          open()
+        })
+      })
+      .on('pointerleave', leave)
+    $(document)
+      .off('.hulas-bell')
+      .on('mouseenter.hulas-bell', '.popover--notifications', function () {
+        clearTimeout(timer)
+      })
+      .on('mouseleave.hulas-bell', '.popover--notifications', leave)
+    if (agent) return
+    if (navigation.hulasNotices) navigation.hulasNotices.draw()
+    else navigation.hulasNotices = ownNotices(navigation)
+  }
+
   // What each action of IT asks for.
   var HANDOVER = {
     sent: { head: 'Send to vendor', button: 'Send', label: 'What should the vendor do?' },
@@ -1998,6 +2313,7 @@
     // The introduction tour points at widgets that this dashboard replaces.
     App.Dashboard.prototype.mayBeClues = function () {}
 
+    installNotices()
     var Navigation = App.Config.get('aaa_navigation', 'Plugins')
     if (Navigation) {
       var { renderMenu } = Navigation.prototype
@@ -2028,6 +2344,7 @@
             .find('#global-search')
             .attr({ placeholder: 'Search tickets', 'aria-label': 'Search tickets' })
         }
+        addBell(this)
         if (
           !this.el.find('.hd-tickets').length &&
           this.permissionCheck(['ticket.agent', 'ticket.customer'])

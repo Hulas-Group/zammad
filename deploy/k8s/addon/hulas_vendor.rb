@@ -190,14 +190,16 @@ module HulasVendorMail
   def tell_vendor(ticket, company_id, text)
     url = "#{HulasMail.site}/#vendor/#{ticket.id}"
     person = HulasVendor.person(ticket, company_id)
-    (person ? [person] : HulasVendor.people(company_id)).map { |user| mail(user, ticket, text, url) }.any?
+    people = person ? [person] : HulasVendor.people(company_id).to_a
+    people.each { |user| HulasNotices.tell(user, ticket, 'vendor', UserInfo.current_user_id || 1) }
+    people.map { |user| mail(user, ticket, text, url) }.any?
   end
 
   def tell_it(ticket, user, text)
     owner = ticket.owner
     staff = owner.id != 1 && owner.active && !owner.out_of_office? ? [owner] : HulasAutoAssign.agents(ticket.group_id)
     staff.each do |person|
-      OnlineNotification.add(type: 'update', object: 'Ticket', o_id: ticket.id, seen: false, user_id: person.id, created_by_id: user.id)
+      HulasNotices.tell(person, ticket, ticket.vendor_step == 'fixed' ? 'fixed' : 'note', user.id)
     end
     staff.map { |person| mail(person, ticket, text, "#{HulasMail.site}/#ticket/zoom/#{ticket.id}") }.any?
   end
