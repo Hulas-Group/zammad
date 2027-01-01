@@ -94,6 +94,7 @@ spec:
             - { name: addon, mountPath: /opt/zammad/app/policies/controllers/hulas_sprints_controller_policy.rb, subPath: hulas_sprints_controller_policy.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_notices.rb, subPath: hulas_notices.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_anydesk.rb, subPath: hulas_anydesk.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_sign_in.rb, subPath: hulas_sign_in.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/app/controllers/hulas_notices_controller.rb, subPath: hulas_notices_controller.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/app/controllers/hulas_anydesk_controller.rb, subPath: hulas_anydesk_controller.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/app/policies/controllers/hulas_notices_controller_policy.rb, subPath: hulas_notices_controller_policy.rb, readOnly: true }

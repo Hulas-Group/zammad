@@ -58,6 +58,24 @@ Zammad connects through an app registration, which a Microsoft 365 admin creates
 
 Decide what should happen to mail already in the mailbox before you connect it.
 
+## Sign in with the Hulas portal
+
+Staff sign in through `auth.hulasgroup.com`, and the portal `app.hulasgroup.com` gives the IT roles.
+
+1. In the portal, Modules > Add module: enter `https://helpdesk.hulasgroup.com` and choose "Read the application".
+   Tick all companies and "The application does it", then save.
+2. Copy the client ID and the secret from the page of the module.
+3. Here, under System settings > Security > Third-party Applications, turn on OpenID Connect with the issuer
+   `https://auth.hulasgroup.com/realms/hulas`, the client ID as identifier, the client secret and PKCE.
+4. Set "Automatic account link on initial logon" to yes. Otherwise everybody who already has an account gets
+   "Email address is already used for another user".
+5. Sign in once with the new button before you turn the old Microsoft button off. The app registration for the
+   support mailbox stays. Keep one admin with a password, and the passwords of the vendors.
+
+Give the roles in the portal under Access > Hulas Group. Agent, Scrum master and Admin become the roles here at the
+next sign-in. Roles of other companies give no IT rights. Roles ticked in Zammad itself stay, and the portal never
+removes those.
+
 ## Copy both IT people on every ticket
 
 Under Admin > Users, add each person with the role Agent. The role gives Full access to IT Support, so leave
@@ -139,6 +157,7 @@ The parts:
   `hulas_vendors_controller.rb`: the work with outside vendors.
 - `deploy/k8s/addon/hulas_board.rb`, `hulas_board_controller.rb`, `hulas_sprints_controller.rb`, `web/board.js` and
   `web/board.css`: the board and the sprints.
+- `deploy/k8s/addon/hulas_sign_in.rb`: the roles that the Hulas portal gives.
 - `deploy/k8s/addon/hulas_anydesk.rb` and `hulas_anydesk_controller.rb`: the AnyDesk ID of each person.
 - `deploy/k8s/addon/hulas_notices.rb` and `hulas_notices_controller.rb`: notifications in the browser.
 - `deploy/k8s/addon/hulas_mail.rb`, `hulas_reports.rb` and `hulas_solved_controller.rb`: emails, reports

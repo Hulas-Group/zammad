@@ -21,6 +21,10 @@ end
 
 Zammad::Application.routes.draw do
   api = Rails.configuration.api_path
+  # What the portal reads when a group admin adds the helpdesk or presses "Read its list".
+  get '/.well-known/hulas-access', to: ->(_env) { [200, { 'content-type' => 'application/json' }, [HulasSignIn.list.to_json]] }
+  # The address where the Hulas portal reports that somebody was signed out.
+  post '/auth/backchannel-logout', to: 'sessions#oidc_bc_logout'
   put  "#{api}/hulas/anydesk", to: 'hulas_anydesk#update'
   get  "#{api}/hulas/notices", to: 'hulas_notices#index'
   put  "#{api}/hulas/notices", to: 'hulas_notices#update'

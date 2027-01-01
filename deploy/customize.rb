@@ -363,6 +363,16 @@ setting('user_create_account', false)
 setting('api_password_access', false)
 setting('two_factor_authentication_method_authenticator_app', true)
 
+once('Sign-in: client secret') do
+  openid = Setting.find_by!(name: 'auth_openid_connect_credentials')
+  fields = openid.options['form']
+  if fields.none? { |field| field['name'] == 'client_secret' }
+    secret = { 'display' => 'Client secret', 'null' => true, 'name' => 'client_secret', 'tag' => 'input', 'input_type' => 'password' }
+    openid.options['form'] = fields.flat_map { |field| field['name'] == 'identifier' ? [field, secret] : [field] }
+    openid.save!
+  end
+end
+
 Setting.set('hulas_setup', DONE)
 
 puts 'Done. Restart Zammad to load the new form fields.'
