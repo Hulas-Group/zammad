@@ -701,6 +701,105 @@ body:has(.content.active > .NavBarAdmin) .navigation .user-menu .settings [href=
   color: var(--hd-ink);
 }
 
+/* Ticket rules */
+
+.hd-rules {
+  max-width: 860px;
+  padding: 28px 32px 48px;
+  color: var(--hd-ink);
+}
+
+.hd-rules h1 {
+  margin: 0 0 12px;
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.hd-rules p {
+  max-width: 68ch;
+  margin: 0 0 8px;
+  color: var(--hd-muted);
+}
+
+.hd-rule-list {
+  margin: 20px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.hd-rule {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 10px 16px;
+  margin-bottom: 12px;
+  padding: 16px;
+  border: 1px solid var(--hd-line);
+  border-radius: 8px;
+  background: var(--hd-surface);
+}
+
+.hd-rule label {
+  margin: 0;
+  color: var(--hd-ink);
+  font-size: 14px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.hd-rule label span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--hd-muted);
+  font-size: 13px;
+}
+
+.hd-rule select.form-control {
+  appearance: auto;
+}
+
+.hd-rule textarea.form-control {
+  height: auto;
+  min-height: 62px;
+  resize: vertical;
+}
+
+.hd-rule .hd-rule-check {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.hd-rule-check input {
+  margin: 0;
+}
+
+.hd-rule-buttons {
+  display: flex;
+  grid-column: 2 / -1;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.hd-rule:first-child .js-up {
+  visibility: hidden;
+}
+
+.hd-rule-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+@media (max-width: 1000px) {
+  .hd-rule {
+    grid-template-columns: 1fr;
+  }
+
+  .hd-rule-buttons {
+    grid-column: auto;
+  }
+}
+
 /* Help pages */
 
 .knowledge-base-navigation {

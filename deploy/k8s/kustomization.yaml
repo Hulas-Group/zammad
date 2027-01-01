@@ -22,6 +22,8 @@ configMapGenerator:
     files:
       - addon/hulas_dashboard_controller.rb
       - addon/hulas_dashboard_controller_policy.rb
+      - addon/hulas_ticket_rules_controller.rb
+      - addon/hulas_ticket_rules_controller_policy.rb
       - addon/hulas_routes.rb
       - addon/hulas_initializer.rb
       - addon/hulas_auto_assign.rb

@@ -79,6 +79,8 @@ spec:
             - { name: addon, mountPath: /opt/zammad/app/controllers/hulas_dashboard_controller.rb, subPath: hulas_dashboard_controller.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/app/controllers/hulas_solved_controller.rb, subPath: hulas_solved_controller.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/app/policies/controllers/hulas_dashboard_controller_policy.rb, subPath: hulas_dashboard_controller_policy.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/app/controllers/hulas_ticket_rules_controller.rb, subPath: hulas_ticket_rules_controller.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/app/policies/controllers/hulas_ticket_rules_controller_policy.rb, subPath: hulas_ticket_rules_controller_policy.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/config/routes/hulas.rb, subPath: hulas_routes.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/config/initializers/hulas.rb, subPath: hulas_initializer.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_auto_assign.rb, subPath: hulas_auto_assign.rb, readOnly: true }

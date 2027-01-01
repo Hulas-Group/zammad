@@ -95,7 +95,7 @@ apply() {
   fail "Zammad did not start. See: kubectl -n helpdesk logs deploy/zammad --all-containers --tail 50"
 }
 
-# Running the setup again resets changes made in Zammad's settings, so it runs only when the file changed.
+# Only adds what is new and never changes existing settings. New form fields need the restart.
 customize() {
   local hash
   hash=$(sha256sum "$SETUP" | cut -c1-16)

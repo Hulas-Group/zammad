@@ -1,12 +1,11 @@
-# Copyright (C) 2012-2026 Zammad Foundation, https://zammad-foundation.org/
+# Copyright (C) 2012-2027 Zammad Foundation, https://zammad-foundation.org/
 
 # Keeps all emails about a ticket in one conversation and sends every email from the support mailbox.
 module HulasMail
   LINK_DAYS = 30
 
   def self.support_address
-    address = Group.find_by(name: 'IT Support')&.email_address
-    address if address&.channel&.active
+    Group.where(active: true).where.not(email_address_id: nil).reorder(:id).filter_map(&:email_address).find { |address| address.channel&.active }
   end
 
   def self.site
@@ -40,8 +39,7 @@ module HulasMail
     private
 
     def continue_conversation
-      return if type&.name != 'email'
-      return if sender&.name != 'System' && !(sender&.name == 'Agent' && preferences['subtype'] == 'reply')
+      return if type&.name != 'email' || !hulas_reply?
 
       emails = Ticket::Article.where(ticket_id: ticket_id, type_id: type_id).where.not(message_id: [nil, '']).reorder(:id)
       return if emails.none?
@@ -49,6 +47,10 @@ module HulasMail
       self.in_reply_to = emails.last.message_id if in_reply_to.blank?
       self.subject     = ticket.subject_clean(emails.first.subject.presence || ticket.title)
       preferences['subtype'] = 'reply'
+    end
+
+    def hulas_reply?
+      sender&.name == 'System' || (sender&.name == 'Agent' && preferences['subtype'] == 'reply')
     end
   end
 
