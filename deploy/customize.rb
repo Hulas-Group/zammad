@@ -91,6 +91,25 @@ if !ObjectManager::Attribute.get(object: 'Ticket', name: 'vendor_org')
     active: true, screens: {}, position: 35, created_by_id: 1, updated_by_id: 1, to_create: true, to_migrate: false, to_delete: false
   )
 end
+field('work_size', 'Size', 36, { 's' => 'Small', 'm' => 'Medium', 'l' => 'Large' }, screens.call(hidden, hidden))
+{
+  'sprint_number'  => ['Sprint number', 'integer', { default: nil, null: true, min: 0, max: 2_147_483_647 }, 37],
+  'blocked_reason' => ['Blocked because', 'input', { type: 'text', default: '', null: true, maxlength: 200 }, 38],
+}.each do |name, (display, type, option, position)|
+  next if ObjectManager::Attribute.get(object: 'Ticket', name: name)
+
+  ObjectManager::Attribute.add(
+    force: true, object: 'Ticket', name: name, display: display, data_type: type, data_option: option,
+    active: true, screens: {}, position: position, created_by_id: 1, updated_by_id: 1, to_create: Ticket.column_names.exclude?(name), to_migrate: false, to_delete: false
+  )
+end
+# Staff must not get these fields at all, not even hidden ones.
+once('Fields for IT only') do
+  %w[vendor_step vendor_org work_size sprint_number blocked_reason].each do |name|
+    attribute = ObjectManager::Attribute.get(object: 'Ticket', name: name)
+    attribute.update_columns(data_option: attribute.data_option.merge('permission' => ['ticket.agent'])) # rubocop:disable Rails/SkipsModelValidations
+  end
+end
 # Without a message, because that makes all Zammad processes stop at once. deploy.sh restarts them instead.
 ObjectManager::Attribute.migration_execute(false)
 
@@ -102,6 +121,15 @@ once('Vendors') do
   Setting.find_by(name: 'hulas_vendor_remind_days') || Setting.create!(
     title: 'Vendor reminder', name: 'hulas_vendor_remind_days', area: 'Hulas', description: 'Days without an answer before a vendor gets a reminder.', options: {}, state: 2, frontend: false
   )
+end
+
+once('Board') do
+  Permission.create_if_not_exists(name: 'hulas_scrum', label: 'Scrum master', description: 'Plan, start and complete sprints, and set the limits of the board.', preferences: { prio: 1910 })
+  master = Role.find_by(name: 'Scrum master') || Role.create!(name: 'Scrum master', note: 'Runs the sprints and the board. Tick Agent too.', default_at_signup: false, active: true, created_by_id: 1, updated_by_id: 1)
+  master.permission_grant('hulas_scrum')
+  { 'hulas_board_limits' => ['Limits of the board', {}], 'hulas_sprints' => ['Sprints', []] }.each do |name, (title, state)|
+    Setting.find_by(name: name) || Setting.create!(title: title, name: name, area: 'Hulas', description: 'Changed on the board.', options: {}, state: state, frontend: false)
+  end
 end
 
 def save(model, name, attributes)

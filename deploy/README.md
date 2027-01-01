@@ -95,6 +95,17 @@ these messages. After the vendor presses "Fixed", IT checks it and either solves
 person stays the owner all the time. A vendor who does not answer gets a reminder every 2 days, on working days only;
 change this on the same page. To stop access, press "Block".
 
+**Ticket views:** Ticket Overviews opens as a Kanban board or as a list. The switch is at the top right, and Zammad
+remembers the last choice. On the board, a column is a ticket status, so moving a card changes the ticket, and staff
+get the usual emails. Drag a card, or press "Change" on it. There you also set the size, the sprint and why a
+ticket is blocked. A click on a card opens a preview in the same place, with a button for the full
+ticket. A ticket dropped on "Vendor" opens "Send to vendor". The pages next to it are Sprints,
+Stand-up (who does what, what is blocked) and Reports (how fast tickets are solved, past sprints).
+
+**Scrum master:** give the person the roles Agent and "Scrum master" under System settings > Users. They add, start
+and complete sprints, and set how many tickets a column should have at most. Administrators can do that too. Use
+sprints for work you can plan. Daily problems do not need one.
+
 **Teams:** in the Teams channel, add the workflow that posts to a channel when a webhook request is
 received, and copy its address. In Zammad, open Webhook, then "Hulas: Microsoft Teams". Paste the address
 as the endpoint and set it to active. Treat the address like a password.
@@ -115,6 +126,8 @@ The parts:
   and so are administrators when others are available.
 - `deploy/k8s/addon/hulas_vendor.rb`, `hulas_handover_controller.rb`, `hulas_vendor_tickets_controller.rb` and
   `hulas_vendors_controller.rb`: the work with outside vendors.
+- `deploy/k8s/addon/hulas_board.rb`, `hulas_board_controller.rb`, `hulas_sprints_controller.rb`, `web/board.js` and
+  `web/board.css`: the board and the sprints.
 - `deploy/k8s/addon/hulas_mail.rb`, `hulas_reports.rb` and `hulas_solved_controller.rb`: emails, reports
   and the "Was this solved?" page.
 - `deploy/help_pages.rb`: the first help pages.

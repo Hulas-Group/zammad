@@ -111,19 +111,36 @@ module HulasVendor
       before_update :finish_vendor_work
     end
 
-    # Staff and API users without agent access do not need to know that a vendor works on it.
-    def filter_unauthorized_attributes(attributes)
-      return super if UserInfo.assets.nil? || UserInfo.assets.agent?
-
-      super.except(*FIELDS)
-    end
-
     private
 
     def finish_vendor_work
       return if !HulasVendor.ready? || !state_id_changed? || ACTIVE.exclude?(vendor_step)
 
       self.vendor_step = 'done' if Ticket::State.by_category_ids(:closed).include?(state_id) || state.state_type.name == 'merged'
+    end
+  end
+
+  # Fields that only IT needs, on every way a ticket leaves the server.
+  module ItFields
+    def filter_unauthorized_attributes(attributes)
+      without_it_fields(super)
+    end
+
+    def serializable_hash(options = nil)
+      without_it_fields(super)
+    end
+
+    private
+
+    def without_it_fields(attributes)
+      agent = UserInfo.assets ? UserInfo.assets.agent? : agent_asks?
+      agent ? attributes : attributes.except(*FIELDS, *HulasBoard::FIELDS)
+    end
+
+    # Without a person it is Zammad itself, for example a scheduled job.
+    def agent_asks?
+      id = UserInfo.current_user_id
+      id.nil? || id == 1 || User.lookup(id: id)&.permissions?(%w[ticket.agent admin]) || false
     end
   end
 
@@ -282,6 +299,7 @@ end
 
 Rails.application.config.to_prepare do
   Ticket.include(HulasVendor::TicketChanges)
+  Ticket.prepend(HulasVendor::ItFields)
   Ticket::Article.include(HulasVendor::EmailReply)
   Channel::Filter::FollowUpPossibleCheck.singleton_class.prepend(HulasVendor::KeepState)
 end
