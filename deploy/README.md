@@ -60,19 +60,21 @@ Decide what should happen to mail already in the mailbox before you connect it.
 
 ## Sign in with the Hulas portal
 
-Staff sign in through `auth.hulasgroup.com` (repository `hulas-identity`), which also gives the IT roles. The
-steps and the values are in `docs/guides/helpdesk.md` there. In short, under System settings > Security >
-Third-party Applications:
+Staff sign in through `auth.hulasgroup.com`, and the portal `app.hulasgroup.com` gives the IT roles.
 
-1. Turn on OpenID Connect with the issuer `https://auth.hulasgroup.com/realms/hulas`, the identifier `helpdesk`
-   and PKCE.
-2. Set "Automatic account link on initial logon" to yes. Otherwise everybody who already has an account gets
+1. In the portal, Modules > Add module: enter `https://helpdesk.hulasgroup.com` and choose "Read the application".
+   Tick all companies and "The application does it", then save.
+2. Copy the client ID and the secret from the page of the module.
+3. Here, under System settings > Security > Third-party Applications, turn on OpenID Connect with the issuer
+   `https://auth.hulasgroup.com/realms/hulas`, the client ID as identifier, the client secret and PKCE.
+4. Set "Automatic account link on initial logon" to yes. Otherwise everybody who already has an account gets
    "Email address is already used for another user".
-3. Sign in once with the new button before you turn the old Microsoft button off. The app registration for the
+5. Sign in once with the new button before you turn the old Microsoft button off. The app registration for the
    support mailbox stays. Keep one admin with a password, and the passwords of the vendors.
 
-The portal roles agent, scrum-master and admin of Hulas Group become the roles here at the next sign-in. Roles
-ticked in Zammad itself stay, and the portal never removes those.
+Give the roles in the portal under Access > Hulas Group. Agent, Scrum master and Admin become the roles here at the
+next sign-in. Roles of other companies give no IT rights. Roles ticked in Zammad itself stay, and the portal never
+removes those.
 
 ## Copy both IT people on every ticket
 
