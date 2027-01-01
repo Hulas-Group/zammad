@@ -1,4 +1,4 @@
-# Copyright (C) 2012-2026 Zammad Foundation, https://zammad-foundation.org/
+# Copyright (C) 2012-2027 Zammad Foundation, https://zammad-foundation.org/
 
 # Adds the Hulas look and dashboard to Zammad's start page, so the official image stays unchanged.
 module HulasAssets
@@ -28,6 +28,27 @@ module HulasAssets
   end
 end
 
+# The same look for the public help pages.
+module HulasHelpPages
+  STYLE = HulasAssets::FOLDER.join('help.css')
+  TAG   = (%(<link rel="stylesheet" href="/assets/hulas/help.css?v=#{Digest::SHA256.file(STYLE).hexdigest.first(12)}">) if STYLE.exist?)
+
+  extend ActiveSupport::Concern
+
+  included do
+    after_action :add_hulas_style
+  end
+
+  private
+
+  def add_hulas_style
+    return if HulasHelpPages::TAG.nil? || response.media_type != 'text/html'
+
+    response.body = response.body.sub('<div class="wrapper', "#{HulasHelpPages::TAG}<div class=\"wrapper")
+  end
+end
+
 Rails.application.config.to_prepare do
   InitController.include(HulasAssets)
+  KnowledgeBase::Public::BaseController.include(HulasHelpPages)
 end

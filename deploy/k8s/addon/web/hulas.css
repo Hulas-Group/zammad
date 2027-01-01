@@ -701,6 +701,145 @@ body:has(.content.active > .NavBarAdmin) .navigation .user-menu .settings [href=
   color: var(--hd-ink);
 }
 
+/* Help pages */
+
+.knowledge-base-navigation {
+  padding: 8px 16px;
+  border-color: var(--hd-line);
+  color: var(--hd-muted);
+  background: var(--hd-surface);
+}
+
+.knowledge-base-navigation .js-pickedLanguage:has(+ .dropdown li:only-child),
+.knowledge-base-navigation .js-pickedLanguage + .dropdown:has(li:only-child) {
+  display: none;
+}
+
+.knowledge-base-navigation .btn {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.knowledge-base .searchfield .form-control {
+  border-radius: 8px;
+}
+
+.knowledge-base .section-inner {
+  border-color: var(--hd-line);
+  border-radius: 8px;
+  color: var(--hd-ink);
+  box-shadow: none;
+  transition: border-color 150ms ease;
+}
+
+.knowledge-base .section a:hover .section-inner {
+  border-color: var(--hulas-action);
+}
+
+.knowledge-base .section-inner-icon {
+  color: var(--hd-accent-text);
+}
+
+.knowledge-base .section-detail {
+  color: var(--hd-muted);
+  font-size: 13px;
+}
+
+.knowledge-base .sections--grid .section {
+  width: 33.33%;
+}
+
+.knowledge-base .sections--grid .section a {
+  padding-bottom: 0;
+  font-size: 15px;
+}
+
+.knowledge-base .sections--grid .section-inner {
+  position: static;
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  column-gap: 16px;
+  align-items: center;
+  min-height: 84px;
+  margin: 8px 10px;
+  padding: 16px 18px;
+  text-align: left;
+}
+
+.knowledge-base .sections--grid .section-inner .modified-icon {
+  grid-row: 1 / span 2;
+  justify-self: center;
+  margin: 0;
+}
+
+.knowledge-base .sections--grid .section-inner [data-font] {
+  font-size: 28px;
+}
+
+.knowledge-base .sections--grid .section-inner .modified-icon-modifier {
+  width: 16px;
+  height: 16px;
+  margin: 0 -6px -4px 0;
+}
+
+.knowledge-base .sections--grid .section-inner .title {
+  align-self: end;
+  font-weight: 500;
+}
+
+.knowledge-base .sections--grid .section-inner .section-detail {
+  align-self: start;
+  margin-top: 2px;
+}
+
+.knowledge-base .sections--list .section-inner {
+  margin: 6px 10px;
+  padding: 12px 16px;
+}
+
+.knowledge-base-article {
+  max-width: 760px;
+  margin: 0 auto;
+}
+
+.knowledge-base-article-header,
+.knowledge-base-article-meta {
+  text-align: left;
+}
+
+.knowledge-base-article-header {
+  color: var(--hd-ink);
+  font-size: 24px;
+  font-weight: 500;
+}
+
+.knowledge-base-article-body {
+  padding: 24px 32px 8px;
+  border-color: var(--hd-line);
+  border-radius: 8px;
+}
+
+.knowledge-base-article-content {
+  color: var(--hd-ink);
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.knowledge-base-article-content li {
+  margin-bottom: 8px;
+  padding-left: 4px;
+}
+
+.knowledge-base-article-content blockquote {
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--hd-warn);
+  font-size: 14px;
+  background: var(--hd-warn-soft);
+}
+
 /* Hulas mark instead of Zammad's bird */
 
 .avatar.hd-system {

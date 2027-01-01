@@ -1,0 +1,82 @@
+/* Public help pages for staff */
+
+body {
+  color: #1f2226;
+  background: #f7f8fa;
+}
+
+.header {
+  padding-top: 16px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid #e4e7eb;
+}
+
+.header .logo img {
+  width: 112px;
+  height: 56px;
+  object-fit: contain;
+  object-position: left center;
+  content: url('/assets/hulas/hulas-logo.png');
+}
+
+.search input[type='search'] {
+  border: 1px solid #b4b9c0;
+  border-radius: 8px;
+}
+
+.sections .section .section-inner {
+  border: 1px solid #e4e7eb;
+  border-radius: 8px;
+  color: #1f2226;
+  box-shadow: none;
+}
+
+.sections .section a:hover .section-inner {
+  border-color: #c24317;
+}
+
+.sections--grid .section {
+  width: 33.33%;
+}
+
+.sections--grid .section a {
+  padding-bottom: 0;
+}
+
+.sections--grid .section-inner {
+  position: static;
+  display: flex;
+  flex-direction: row;
+  gap: 16px;
+  align-items: center;
+  justify-content: flex-start;
+  min-height: 84px;
+  padding: 16px 18px;
+  text-align: left;
+}
+
+.sections--grid .section-inner [data-font] {
+  flex: 0 0 36px;
+  margin: 0;
+  font-size: 28px;
+  text-align: center;
+}
+
+.sections--list .section-inner {
+  margin: 8px 0;
+}
+
+.article-content {
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+.article-content li {
+  margin-bottom: 8px;
+}
+
+@media (max-width: 767px) {
+  .sections--grid .section {
+    width: 100%;
+  }
+}

@@ -1,4 +1,4 @@
-# Copyright (C) 2012-2026 Zammad Foundation, https://zammad-foundation.org/
+# Copyright (C) 2012-2027 Zammad Foundation, https://zammad-foundation.org/
 
 # Hulas helpdesk: ticket form, lists and replies for SAP B1 support. Safe to run again.
 
@@ -224,46 +224,6 @@ days = ->(names) { %w[Mon Tue Wed Thu Fri Sat Sun].index_with { |day| names.incl
   'Hulas: weekly numbers'            => ['HulasReports.weekly', %w[Sun]],
 }.each do |name, (method, on)|
   save(Scheduler, name, { method: method, period: 1.hour, prio: 2, timeplan: { 'days' => days.call(on), 'hours' => { '10' => true }, 'minutes' => { '0' => true } } })
-end
-
-# Drafts of help pages for IT to check and publish. Existing help pages are never changed.
-if KnowledgeBase.none?
-  english = Locale.find_by!(locale: 'en-us')
-  base    = KnowledgeBase.create!(
-    iconset: 'FontAwesome', color_highlight: '#b53c12', color_header: '#ffffff', color_header_link: '#1f2328',
-    homepage_layout: 'grid', category_layout: 'grid', active: true, kb_locales_attributes: [{ system_locale_id: english.id, primary: true }]
-  )
-  language = base.kb_locales.first
-  {
-    'SAP B1: sign in'              => {
-      'I cannot sign in to SAP'           => ['Check that the right company is selected.', 'Check that Caps Lock is off, then type your user name and password again.', 'After several wrong passwords SAP locks the user. Only IT can unlock it, so send us a ticket with your SAP user name.'],
-      'SAP says there is no free licence' => ['Close SAP on every other computer where you are signed in.', 'Wait two minutes and sign in again.', 'If the message stays, send us a ticket with a screenshot of it.'],
-    },
-    'SAP B1: documents'            => {
-      'I cannot add a document'                        => ['Read the message in the bar at the very bottom of the SAP window. It says what is missing.', 'Correct that field and choose Add again.', 'If the message is not clear, send us a screenshot of the whole window with the message visible.'],
-      'Date deviates from permissible range'           => ['Check the posting date of the document. It is often a wrong month or year.', 'If the date is right, the period is closed. Ask the accounts department to open it.'],
-      'Quantity falls into negative inventory'         => ['Check the warehouse in the document row.', 'Check how many are in stock in that warehouse.', 'If goods have arrived but are not in SAP yet, the goods receipt must be added first.'],
-      'Another user changed the document (ODBC -2039)' => ['Copy what you typed, then close the document without saving.', 'Open it again and enter your change once more.', 'If it happens every time, send us the document type and number.'],
-    },
-    'SAP B1: slow or not printing' => {
-      'SAP is slow or frozen' => ['Wait two minutes. Large reports can take that long.', 'Ask a colleague whether SAP is slow for them too, and tell us in the ticket.', 'If only yours is slow, close SAP, restart the computer and try again.'],
-      'SAP does not print'    => ['Print a page from another program, for example Word. If that fails too, the printer is the problem and not SAP.', 'In SAP, open the print preview. If it looks right, check which printer is chosen.', 'Send us a ticket with the name of the printer and the document number.'],
-    },
-    'Ask IT for help'              => {
-      'What to write in a ticket' => ['Say what you were doing, for example "adding a sales order".', 'Add a screenshot of the whole window. On Windows press Windows + Shift + S, then paste it into the email with Ctrl + V.', 'Add the document number and the company.', 'Say whether you can still work.'],
-    },
-  }.each do |category_title, pages|
-    category = KnowledgeBase::Category.create!(
-      knowledge_base: base, category_icon: 'f115', translations_attributes: [{ title: category_title, kb_locale_id: language.id }]
-    )
-    pages.each do |title, steps|
-      KnowledgeBase::Answer.create!(
-        category: category, translations_attributes: [{
-          title: title, kb_locale_id: language.id, content_attributes: { body: "<ol>#{steps.map { |step| "<li>#{ERB::Util.html_escape(step)}</li>" }.join}</ol>" }
-        }]
-      )
-    end
-  end
 end
 
 {

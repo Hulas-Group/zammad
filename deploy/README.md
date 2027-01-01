@@ -89,8 +89,11 @@ limits only once, so changes made in Zammad stay.
 received, and copy its address. In Zammad, open Webhook, then "Hulas: Microsoft Teams". Paste the address
 as the endpoint and set it to active. Treat the address like a password.
 
-**Help pages:** nine drafts are under Knowledge Base. Check them, then publish. Published pages can be
-read by anyone on the internet, so do not put passwords, server names or customer data in them.
+**Help pages:** 93 pages are under Knowledge Base: SAP Business One by module, Windows, internet, VPN,
+email, printers and passwords. At first only IT sees them. Open a page, check the yellow box, try the steps,
+delete the box and publish. Published pages can be read by anybody on the internet who has the address, so
+keep passwords, server names and customer data out of them. `deploy/help_pages.rb` adds missing pages and never
+changes an existing one. A page that you delete or rename comes back when that file changes; archive it instead.
 
 ## Hulas look, dashboard and SAP B1 form
 
@@ -102,6 +105,7 @@ The parts:
   tickets. People who are out of office are skipped, and so are administrators when others are available.
 - `deploy/k8s/addon/hulas_mail.rb`, `hulas_reports.rb` and `hulas_solved_controller.rb`: emails, reports
   and the "Was this solved?" page.
+- `deploy/help_pages.rb`: the first help pages.
 - `deploy/customize.rb`: the ticket form, lists, ready-made replies, button actions and security
   settings. It overwrites the automatic emails and the default lists. Existing tickets stay.
 
