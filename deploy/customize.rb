@@ -83,8 +83,26 @@ field('can_work', 'Can you still work?', 32, {
         'yes' => 'Yes', 'partly' => 'Partly', 'no' => "No, I'm stuck"
       }, screens.call(ask, offer))
 field('staff_answer', 'Was this solved?', 33, { 'yes' => 'Yes', 'no' => 'No' }, screens.call(hidden, hidden))
+field('vendor_step', 'Outside vendor', 34, { 'sent' => 'With vendor', 'fixed' => 'Check the fix', 'done' => 'Done' }, screens.call(hidden, hidden))
+if !ObjectManager::Attribute.get(object: 'Ticket', name: 'vendor_org')
+  ObjectManager::Attribute.add(
+    force: true, object: 'Ticket', name: 'vendor_org', display: 'Vendor number', data_type: 'integer',
+    data_option: { default: nil, null: true, min: 0, max: 2_147_483_647 },
+    active: true, screens: {}, position: 35, created_by_id: 1, updated_by_id: 1, to_create: true, to_migrate: false, to_delete: false
+  )
+end
 # Without a message, because that makes all Zammad processes stop at once. deploy.sh restarts them instead.
 ObjectManager::Attribute.migration_execute(false)
+
+once('Vendors') do
+  # Vendors have no ticket permission at all. They only reach their own screen.
+  Permission.create_if_not_exists(name: 'hulas_vendor', label: 'Vendor', description: 'Work on tickets that IT sent to their company.', preferences: { prio: 1900 })
+  vendor = Role.find_by(name: 'Vendor') || Role.create!(name: 'Vendor', note: 'Outside companies. They see only what IT sent them.', default_at_signup: false, active: true, created_by_id: 1, updated_by_id: 1)
+  %w[hulas_vendor user_preferences].each { |permission| vendor.permission_grant(permission) }
+  Setting.find_by(name: 'hulas_vendor_remind_days') || Setting.create!(
+    title: 'Vendor reminder', name: 'hulas_vendor_remind_days', area: 'Hulas', description: 'Days without an answer before a vendor gets a reminder.', options: {}, state: 2, frontend: false
+  )
+end
 
 def save(model, name, attributes)
   once("#{model}: #{name}") do
@@ -237,6 +255,7 @@ end
 days = ->(names) { %w[Mon Tue Wed Thu Fri Sat Sun].index_with { |day| names.include?(day) } }
 {
   'Hulas: morning list for IT staff' => ['HulasReports.daily', %w[Mon Tue Wed Thu Fri Sat Sun]],
+  'Hulas: remind vendors'            => ['HulasVendorMail.remind', %w[Mon Tue Wed Thu Fri Sat Sun]],
   'Hulas: weekly numbers'            => ['HulasReports.weekly', %w[Sun]],
 }.each do |name, (method, on)|
   save(Scheduler, name, { method: method, period: 1.hour, prio: 2, timeplan: { 'days' => days.call(on), 'hours' => { '10' => true }, 'minutes' => { '0' => true } } })
@@ -290,6 +309,8 @@ list.call('My tickets', 'my_assigned', 20, {
 list.call('SAP B1', 'sap_b1', 30, {
             'ticket.state_id' => open_states, 'ticket.help_topic' => { 'operator' => 'is', 'value' => ['sap'] }
           }, %w[title customer sap_area priority owner created_at])
+list.call('With vendor', 'with_vendor', 42, { 'ticket.vendor_step' => { 'operator' => 'is', 'value' => ['sent'] } })
+list.call('Check the fix', 'check_fix', 43, { 'ticket.vendor_step' => { 'operator' => 'is', 'value' => ['fixed'] } })
 list.call('Waiting', 'waiting', 40, { 'ticket.state_id' => waiting })
 list.call('All open', 'all_open', 50, { 'ticket.state_id' => open_states })
 at_first('Zammad lists') do

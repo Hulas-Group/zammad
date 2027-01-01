@@ -262,6 +262,7 @@
           '<div class="hd-wide">' +
           this.period(data) +
           this.list(data.list, data.now.open) +
+          this.vendors(data.vendors) +
           '</div>' +
           '<div class="hd-side">' +
           this.bars('Severity', data.severity, 'priority_id', 'hd-bars--severity') +
@@ -284,6 +285,30 @@
         })
         .trigger('focus')
     }
+  }
+
+  Dashboard.prototype.vendors = function (rows) {
+    if (!rows || !rows.length) return ''
+    return (
+      '<section class="hd-panel"><h2>Vendors</h2><table class="hd-table hd-table--vendors"><thead><tr><th>Name</th><th>With them</th><th>To check</th><th>Fixed</th><th>Time to fix</th><th>Sent back</th></tr></thead><tbody>' +
+      rows
+        .map(function (row) {
+          return (
+            '<tr><td>' +
+            [
+              esc(row.name),
+              row.with_vendor,
+              row.to_check,
+              row.fixed,
+              duration(row.fix_minutes),
+              row.returned,
+            ].join('</td><td>') +
+            '</td></tr>'
+          )
+        })
+        .join('') +
+      '</tbody></table></section>'
+    )
   }
 
   Dashboard.prototype.fillSelect = function (name, all, options) {
@@ -981,7 +1006,16 @@
   // The settings by task. A screen that is missing here goes to Advanced, so an update cannot hide one.
   // Second value: what the screen is for, when Zammad's name does not say it.
   var SETTINGS = [
-    ['People', [['User'], ['Role', 'Permissions'], ['Group'], ['Organization']]],
+    [
+      'People',
+      [
+        ['User'],
+        ['Role', 'Permissions'],
+        ['Group'],
+        ['Organization'],
+        ['HulasVendors', 'Outside help'],
+      ],
+    ],
     [
       'Tickets',
       [
@@ -1024,6 +1058,622 @@
         )
       })
       .join('')
+  }
+
+  // Tickets that an outside company works on. IT uses a bar inside the ticket, the vendor an own screen.
+  var VENDOR_STEPS = {
+    sent: { label: 'With vendor', kind: 'open' },
+    fixed: { label: 'Check the fix', kind: 'new' },
+    done: { label: 'Done', kind: 'closed' },
+  }
+  var VENDOR_EVENTS = {
+    original: 'First message',
+    sent: 'Sent to vendor',
+    message: 'Message',
+    fixed: 'Fixed',
+    returned: 'Not fixed yet',
+    accepted: 'Fix works',
+    recalled: 'Taken back',
+  }
+
+  function notify(type, text) {
+    App.Event.trigger('notify', { type: type, msg: App.Utils.htmlEscape(text) })
+  }
+
+  function api(type, path, data, done, failed) {
+    App.Ajax.request({
+      id: 'hulas-' + type + path,
+      type: type,
+      url: App.Config.get('api_path') + '/hulas/' + path,
+      data: data && JSON.stringify(data),
+      processData: true,
+      success: done,
+      error: function (xhr) {
+        if (xhr.statusText === 'abort') return
+        var answer = xhr.responseJSON || {}
+        var text = answer.error_human || answer.error || 'This did not work. Please try again.'
+        if (failed) failed(text, xhr.status)
+        else notify('error', text)
+      },
+    })
+  }
+
+  function readFiles(input) {
+    return Promise.all(
+      _.map(input.files, function (file) {
+        return new Promise(function (resolve, reject) {
+          var reader = new FileReader()
+          reader.onload = function () {
+            resolve({ name: file.name, type: file.type, data: reader.result.split(',')[1] || '' })
+          }
+          reader.onerror = reject
+          reader.readAsDataURL(file)
+        })
+      }),
+    )
+  }
+
+  function isVendor() {
+    var user = App.User.current()
+    return Boolean(user && user.permission('hulas_vendor') && !user.permission('ticket.agent'))
+  }
+
+  // What each action of IT asks for.
+  var HANDOVER = {
+    sent: { head: 'Send to vendor', button: 'Send', label: 'What should the vendor do?' },
+    message: { head: 'Write to vendor', button: 'Send', label: 'Message' },
+    returned: { head: 'Not fixed', button: 'Send back', label: 'What is still wrong?' },
+    recalled: {
+      head: 'Take the ticket back',
+      button: 'Take back',
+      label: 'Reason, if you want to give one',
+      optional: true,
+    },
+  }
+
+  function handoverDialog(ticket, event, state, done) {
+    var text = HANDOVER[event]
+    class HandoverDialog extends App.ControllerModal {
+      content() {
+        var vendor =
+          event === 'sent'
+            ? '<label class="hd-field"><span>Vendor</span><select class="form-control" name="company_id" required>' +
+              options(
+                state.companies,
+                state.companies.length === 1 ? state.companies[0].value : '',
+                'Choose a vendor',
+              ) +
+              '</select></label>'
+            : ''
+        var share =
+          event === 'sent'
+            ? '<label class="hd-rule-check"><input type="checkbox" name="share_first" checked> Show the vendor the first message and its files</label>' +
+              '<p class="hd-hint">The vendor also sees the title, the topic and how urgent it is. Nothing else from this ticket.</p>'
+            : ''
+        return (
+          '<div class="hd-dialog">' +
+          vendor +
+          '<label class="hd-field"><span>' +
+          text.label +
+          '</span><textarea class="form-control" name="text" rows="5"' +
+          (text.optional ? '' : ' required') +
+          '></textarea></label>' +
+          '<label class="hd-field"><span>Files</span><input type="file" name="files" multiple></label>' +
+          share +
+          '<p class="hd-error" role="alert"></p></div>'
+        )
+      }
+
+      onSubmit(e) {
+        var self = this
+        var form = this.el.find('form')
+        e.preventDefault()
+        if (form[0].reportValidity && !form[0].reportValidity()) return
+        var button = this.el.find('.js-submit').prop('disabled', true)
+        var failed = function (message) {
+          button.prop('disabled', false)
+          self.el.find('.hd-error').text(message)
+        }
+        readFiles(form.find('[name=files]')[0]).then(
+          function (files) {
+            api(
+              'POST',
+              'handover/' + ticket.id,
+              {
+                event: event,
+                text: form.find('[name=text]').val(),
+                company_id: form.find('[name=company_id]').val(),
+                share_first: form.find('[name=share_first]').prop('checked'),
+                files: files,
+              },
+              function (data) {
+                self.close()
+                done(data)
+              },
+              failed,
+            )
+          },
+          function () {
+            failed('A file could not be read. Please choose it again.')
+          },
+        )
+      }
+    }
+    HandoverDialog.prototype.head = text.head
+    HandoverDialog.prototype.buttonSubmit = text.button
+    HandoverDialog.prototype.buttonClass = 'btn--primary'
+    HandoverDialog.prototype.buttonCancel = 'Cancel'
+    return new HandoverDialog({})
+  }
+
+  function handoverBar(state) {
+    var button = function (event, label, primary) {
+      return (
+        '<button type="button" class="btn' +
+        (primary ? ' btn--primary' : '') +
+        '" data-handover="' +
+        event +
+        '">' +
+        label +
+        '</button>'
+      )
+    }
+    var since = state.since ? ', ' + age(state.since).replace('Under', 'under') : ''
+    var back =
+      state.returned > 0
+        ? '. Sent back ' + plural(state.returned, 'time').replace('1 time', 'once')
+        : ''
+    if (state.step === 'sent') {
+      return (
+        chip('With vendor', 'open') +
+        '<span>With <b>' +
+        esc(state.company) +
+        '</b>' +
+        esc(since + back) +
+        '</span>' +
+        '<span class="hd-handover-buttons">' +
+        button('message', 'Write to vendor') +
+        button('recalled', 'Take back') +
+        '</span>'
+      )
+    }
+    if (state.step === 'fixed') {
+      return (
+        chip('Check the fix', 'new') +
+        '<span><b>' +
+        esc(state.company) +
+        '</b> says it is fixed' +
+        esc(back) +
+        '. Please check it.</span>' +
+        '<span class="hd-handover-buttons">' +
+        button('returned', 'Not fixed') +
+        button('accepted', 'It works, solve the ticket', true) +
+        '</span>'
+      )
+    }
+    if (!state.companies.length) return ''
+    return (
+      '<span>' +
+      (state.step === 'done'
+        ? '<b>' + esc(state.company) + '</b> worked on this.'
+        : 'Need help from outside?') +
+      '</span><span class="hd-handover-buttons">' +
+      button('sent', 'Send to vendor') +
+      '</span>'
+    )
+  }
+
+  function showHandover(el, ticket) {
+    var box = $('<div class="hd-handover" hidden></div>').appendTo(el.find('.hd-summary'))
+    var state
+    var show = function (data) {
+      state = data
+      var html = handoverBar(data)
+      box.html(html).prop('hidden', !html)
+      if (data.mailed === false) {
+        notify('warning', 'Saved, but the vendor did not get an email. Please tell them yourself.')
+      }
+    }
+    box.on('click', '[data-handover]', function () {
+      var event = $(this).data('handover')
+      if (HANDOVER[event]) {
+        handoverDialog(ticket, event, state, show)
+        return
+      }
+      var button = $(this).prop('disabled', true)
+      api('POST', 'handover/' + ticket.id, { event: event }, show, function (message) {
+        button.prop('disabled', false)
+        notify('error', message)
+      })
+    })
+    api('GET', 'handover/' + ticket.id, null, show, function () {})
+  }
+
+  function vendorMessage(message) {
+    return (
+      '<li class="hd-message' +
+      (message.by_vendor ? ' is-mine' : '') +
+      '"><div class="hd-message-head"><b>' +
+      esc(message.name || 'The person who asked') +
+      '</b>' +
+      (message.event === 'message'
+        ? ''
+        : chip(message.event === 'sent' ? 'New for you' : VENDOR_EVENTS[message.event], 'step')) +
+      '<time>' +
+      esc(App.i18n.translateTimestamp(message.created_at)) +
+      '</time></div><div class="hd-message-body">' +
+      message.html +
+      '</div>' +
+      (message.files.length
+        ? '<ul class="hd-files">' +
+          message.files
+            .map(function (file) {
+              return (
+                '<li><a href="' +
+                esc(file.url) +
+                '" target="_blank" rel="noopener">' +
+                esc(file.name) +
+                '</a></li>'
+              )
+            })
+            .join('') +
+          '</ul>'
+        : '') +
+      '</li>'
+    )
+  }
+
+  function vendorChips(ticket) {
+    var step = ticket.step === 'sent' ? { label: 'To do', kind: 'open' } : VENDOR_STEPS[ticket.step]
+    var label = ticket.step === 'fixed' ? 'IT checks it' : step.label
+    return (
+      chip(label, step.kind) +
+      chip(ticket.severity, ticket.severity.toLowerCase()) +
+      (ticket.stuck ? chip("Can't work", 'stuck') : '')
+    )
+  }
+
+  function installVendorScreens() {
+    class VendorScreen extends App.ControllerAppContent {
+      constructor(params) {
+        super(params)
+        var self = this
+        this.navupdate('#vendor')
+        this.html(
+          '<div class="hd main flex"><div class="hd-page"><p class="hd-empty">Loading…</p></div></div>',
+        )
+        this.load()
+        this.timer = setInterval(function () {
+          if (!document.body.contains(self.el[0]) || self.released) clearInterval(self.timer)
+          else if (!document.hidden && !self.busy()) self.load()
+        }, REFRESH)
+      }
+
+      release() {
+        clearInterval(this.timer)
+        this.released = true
+      }
+
+      busy() {
+        return false
+      }
+
+      page(html) {
+        if (!this.released)
+          this.html('<div class="hd main flex"><div class="hd-page">' + html + '</div></div>')
+      }
+    }
+    VendorScreen.requiredPermission = 'hulas_vendor'
+
+    class VendorList extends VendorScreen {
+      load() {
+        var self = this
+        api('GET', 'vendor/tickets', null, function (data) {
+          var section = function (title, step, empty) {
+            var rows = _.where(data.tickets, { step: step })
+            if (!rows.length && !empty) return ''
+            return (
+              '<section class="hd-panel"><h2>' +
+              title +
+              (rows.length ? ' (' + rows.length + ')' : '') +
+              '</h2>' +
+              (rows.length
+                ? '<ul class="hd-vendor-list">' +
+                  rows
+                    .map(function (ticket) {
+                      return (
+                        '<li><a href="#vendor/' +
+                        ticket.id +
+                        '"><span class="hd-card-line"><span>#' +
+                        esc(ticket.number) +
+                        '</span>' +
+                        vendorChips(ticket) +
+                        '<time>' +
+                        esc(age(ticket.updated_at)) +
+                        ' ago</time></span><b>' +
+                        esc(ticket.title) +
+                        '</b><span>' +
+                        esc(ticket.topic) +
+                        '</span></a></li>'
+                      )
+                    })
+                    .join('') +
+                  '</ul>'
+                : '<p class="hd-empty">' + empty + '</p>') +
+              '</section>'
+            )
+          }
+          self.page(
+            '<h1>Tickets for ' +
+              esc(data.company || 'you') +
+              '</h1>' +
+              section('To do', 'sent', 'Nothing to do right now.') +
+              section('IT checks it', 'fixed') +
+              section('Done', 'done'),
+          )
+        })
+      }
+    }
+    VendorList.prototype.title_text = 'Tickets'
+
+    class VendorTicket extends VendorScreen {
+      busy() {
+        var form = this.$('.hd-reply')
+        return (
+          form.find('textarea').val() ||
+          (form.find('[type=file]')[0] || { files: [] }).files.length > 0
+        )
+      }
+
+      load() {
+        var self = this
+        api(
+          'GET',
+          'vendor/tickets/' + this.ticket_id,
+          null,
+          function (data) {
+            self.show(data)
+          },
+          function (message, status) {
+            if (status === 404) {
+              self.page(
+                '<h1>This ticket is not here</h1><p class="hd-empty">IT may have taken it back. <a href="#vendor">All tickets</a></p>',
+              )
+            }
+          },
+        )
+      }
+
+      show(data) {
+        var self = this
+        var open = data.step === 'sent'
+        this.page(
+          '<p><a href="#vendor">All tickets</a></p><h1>' +
+            esc(data.title) +
+            '</h1><div class="hd-vendor-facts"><span>#' +
+            esc(data.number) +
+            '</span>' +
+            vendorChips(data) +
+            '<span>' +
+            esc(data.topic) +
+            '</span></div>' +
+            '<ol class="hd-messages">' +
+            data.messages.map(vendorMessage).join('') +
+            '</ol>' +
+            (data.step === 'done'
+              ? '<p class="hd-empty">This ticket is done.</p>'
+              : '<form class="hd-reply"><label class="hd-field"><span>Your message</span><textarea class="form-control" name="text" rows="5" required></textarea></label>' +
+                '<label class="hd-field"><span>Files</span><input type="file" name="files" multiple></label>' +
+                '<p class="hd-error" role="alert"></p><div class="hd-rule-foot"><button type="submit" class="btn" value="message">Send message</button>' +
+                (open
+                  ? '<button type="submit" class="btn btn--primary" value="fixed">Fixed</button>'
+                  : '') +
+                '</div>' +
+                (open
+                  ? '<p class="hd-hint">Choose Fixed when you are finished, and write what you changed. IT then checks it.</p>'
+                  : '') +
+                '</form>'),
+        )
+        this.$('.hd-message-body a').attr({ target: '_blank', rel: 'noopener noreferrer' })
+        this.$('.hd-reply button').on('click', function () {
+          self.fixed = this.value === 'fixed'
+        })
+        this.$('.hd-reply').on('submit', function (e) {
+          e.preventDefault()
+          self.send($(this))
+        })
+      }
+
+      send(form) {
+        var self = this
+        var buttons = form.find('button').prop('disabled', true)
+        var failed = function (message) {
+          buttons.prop('disabled', false)
+          form.find('.hd-error').text(message)
+        }
+        readFiles(form.find('[name=files]')[0]).then(
+          function (files) {
+            api(
+              'POST',
+              'vendor/tickets/' + self.ticket_id,
+              { text: form.find('[name=text]').val(), fixed: self.fixed, files: files },
+              function (data) {
+                self.show(data)
+                notify(
+                  'success',
+                  data.step === 'fixed' ? 'Thank you. IT checks it now.' : 'Message sent.',
+                )
+              },
+              failed,
+            )
+          },
+          function () {
+            failed('A file could not be read. Please choose it again.')
+          },
+        )
+      }
+    }
+
+    App.Config.set('vendor', VendorList, 'Routes')
+    App.Config.set('vendor/:ticket_id', VendorTicket, 'Routes')
+    App.Config.set(
+      'HulasVendor',
+      {
+        prio: 900,
+        parent: '',
+        name: 'Tickets',
+        target: '#vendor',
+        permission: ['hulas_vendor'],
+        class: 'overviews',
+      },
+      'NavBar',
+    )
+
+    // Messages that the vendor can read must not look like private notes.
+    var Item = App.ArticleViewItem.prototype
+    var renderItem = Item.render
+    Item.render = function (article) {
+      var result = renderItem.apply(this, arguments)
+      var data = article.preferences && article.preferences.hulas_vendor
+      if (data) {
+        $('<div class="hd-vendor-label"></div>')
+          .html(
+            chip(VENDOR_EVENTS[data.event] || data.event, 'step') +
+              ' <span>' +
+              (data.by_vendor ? 'From ' : 'To ') +
+              esc(data.company) +
+              '. The vendor sees this, staff do not.</span>',
+          )
+          .prependTo(this.$('.textBubble').first())
+      }
+      return result
+    }
+  }
+
+  function installVendorSettings() {
+    class Vendors extends App.ControllerSubContent {
+      constructor(params) {
+        super(params)
+        this.html('<div class="hd-rules"><p>Loading…</p></div>')
+        this.request('GET', 'vendors')
+      }
+
+      request(type, path, data, message) {
+        var self = this
+        api(
+          type,
+          path,
+          data,
+          function (answer) {
+            self.draw(answer)
+            if (message) notify('success', message)
+          },
+          function (text) {
+            self.$('button').prop('disabled', false)
+            notify('error', text)
+          },
+        )
+      }
+
+      draw(data) {
+        var self = this
+        var field = function (name, label, type) {
+          return (
+            '<label><span>' +
+            label +
+            '</span><input class="form-control" name="' +
+            name +
+            '" type="' +
+            (type || 'text') +
+            '" required' +
+            (name === 'company' ? ' list="hd-companies"' : '') +
+            '></label>'
+          )
+        }
+        this.html(
+          '<div class="hd-rules"><h1>Vendors</h1>' +
+            '<p>Outside companies that help IT, for example the SAP provider. IT sends them single tickets with the button "Send to vendor". They see only those tickets.</p>' +
+            (data.people.length
+              ? '<table class="hd-table hd-people"><thead><tr><th>Company</th><th>Name</th><th>Email</th><th>Last sign-in</th><th></th></tr></thead><tbody>' +
+                data.people
+                  .map(function (person) {
+                    return (
+                      '<tr' +
+                      (person.active ? '' : ' class="is-off"') +
+                      '><td>' +
+                      esc(person.company) +
+                      '</td><td>' +
+                      esc(person.name) +
+                      '</td><td>' +
+                      esc(person.email) +
+                      '</td><td>' +
+                      esc(
+                        person.last_login ? App.i18n.translateDate(person.last_login) : 'Not yet',
+                      ) +
+                      '</td><td><button type="button" class="btn btn--text js-active" data-id="' +
+                      person.id +
+                      '" data-active="' +
+                      !person.active +
+                      '">' +
+                      (person.active ? 'Block' : 'Allow again') +
+                      '</button></td></tr>'
+                    )
+                  })
+                  .join('') +
+                '</tbody></table>'
+              : '<p>No vendor yet. Add the first person below.</p>') +
+            '<form class="hd-rule js-person"><h2>Add a person</h2>' +
+            field('company', 'Company') +
+            field('firstname', 'First name') +
+            field('lastname', 'Last name') +
+            field('email', 'Email', 'email') +
+            '<datalist id="hd-companies">' +
+            _.uniq(_.pluck(data.people, 'company'))
+              .map(function (name) {
+                return '<option value="' + esc(name) + '">'
+              })
+              .join('') +
+            '</datalist><div class="hd-rule-buttons"><button type="submit" class="btn btn--primary">Add and invite by email</button></div></form>' +
+            '<form class="hd-remind js-days"><label>Remind a vendor who does not answer every <input class="form-control" type="number" name="days" min="0" max="30" required value="' +
+            esc(data.days) +
+            '"> days</label><button type="submit" class="btn">Save</button></form><p>0 means no reminders.</p></div>',
+        )
+        this.$('.js-active').on('click', function () {
+          $(this).prop('disabled', true)
+          self.request('PUT', 'vendors/' + $(this).data('id'), { active: $(this).data('active') })
+        })
+        this.$('.js-person').on('submit', function (e) {
+          e.preventDefault()
+          var values = {}
+          $(this)
+            .serializeArray()
+            .forEach(function (item) {
+              values[item.name] = item.value
+            })
+          $(this).find('button').prop('disabled', true)
+          self.request('POST', 'vendors', values, 'Added. The invitation is on its way.')
+        })
+        this.$('.js-days').on('submit', function (e) {
+          e.preventDefault()
+          self.request('PUT', 'vendors', { days: $(this).find('[name=days]').val() }, 'Saved.')
+        })
+      }
+    }
+    Vendors.requiredPermission = 'admin.user'
+    Vendors.prototype.header = 'Vendors'
+
+    App.Config.set(
+      'HulasVendors',
+      {
+        prio: 1,
+        name: 'Vendors',
+        parent: '#manage',
+        target: '#manage/vendors',
+        controller: Vendors,
+        permission: ['admin.user'],
+      },
+      'NavBarAdmin',
+    )
   }
 
   // Which words give a new ticket its topic, and who gets it.
@@ -1273,7 +1923,8 @@
       Navigation.prototype.renderMenu = function () {
         var result = renderMenu.apply(this, arguments)
         var agent = this.permissionCheck('ticket.agent')
-        $('body').toggleClass('hd-agent', Boolean(agent))
+        $('body').toggleClass('hd-agent', Boolean(agent)).toggleClass('hd-vendor', isVendor())
+        App.Config.set('default_controller', isVendor() ? '#vendor' : undefined)
         if (
           agent ||
           (this.permissionCheck('ticket.customer') && App.Config.get('customer_ticket_create'))
@@ -1310,6 +1961,7 @@
         var user = App.User.current()
         if (user) {
           var role = 'Employee'
+          if (isVendor()) role = 'Vendor'
           if (this.permissionCheck('ticket.agent')) role = 'IT support'
           if (this.permissionCheck('admin')) role = 'Administrator'
           $('<span class="hd-account"></span>')
@@ -1333,6 +1985,8 @@
     }
 
     installTicketRules()
+    installVendorScreens()
+    installVendorSettings()
     installSettingsMenu()
 
     // Newest ticket first in the side list. Ticket ids grow with time; unsaved new tickets stay on top.
@@ -1414,11 +2068,13 @@
       help_topic: true,
       sap_area: true,
       can_work: true,
+      vendor_step: true,
     })
     var renderMeta = Meta.render
     Meta.render = function (ticket) {
       var result = renderMeta.apply(this, arguments)
       this.el.append(summary(ticket))
+      if (ticket.currentView() !== 'customer' && ticket.editable()) showHandover(this.el, ticket)
       this.el.find('.hd-take').on('click', function () {
         $(this).prop('disabled', true)
         $(this).closest('.content').find('.hd-actions [data-action="Take it"]').trigger('click')
