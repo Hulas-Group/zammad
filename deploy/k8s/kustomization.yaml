@@ -34,6 +34,7 @@ configMapGenerator:
       - addon/web/hulas.js
       - addon/web/hulas.css
       - addon/web/solved.css
+      - addon/web/help.css
       - addon/web/hulas-mark.png
       - addon/web/hulas-icon.png
       - addon/web/hulas-logo.png

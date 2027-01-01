@@ -6,6 +6,7 @@ set -euo pipefail
 
 BRANCH=main
 SETUP=deploy/customize.rb
+HELP=deploy/help_pages.rb
 
 say() { printf '\n== %s\n' "$*"; }
 fail() {
@@ -110,6 +111,17 @@ customize() {
   k exec deploy/zammad -c rails -- bundle exec rails r 'AppVersion.trigger_browser_reload(AppVersion::MSG_CONFIG_CHANGED)'
 }
 
+# Only adds pages that are missing, so nothing has to restart.
+help_pages() {
+  local hash
+  hash=$(sha256sum "$HELP" | cut -c1-16)
+  if [ "$(k get deploy zammad -o jsonpath='{.metadata.annotations.hulas-help}')" = "$hash" ]; then return; fi
+
+  say "Adding help pages"
+  k exec -i deploy/zammad -c rails -- bundle exec rails r - < "$HELP" || fail "The site works, but the help pages were not added."
+  k annotate deploy zammad "hulas-help=$hash" --overwrite
+}
+
 check() {
   say "Checking the site"
   k exec deploy/zammad -c rails -- curl -fsS -o /dev/null http://127.0.0.1:8080/ || fail "Zammad runs, but the site does not answer."
@@ -136,6 +148,7 @@ main() {
   fi
   apply "$before"
   customize
+  help_pages
   check
 }
 
