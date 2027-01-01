@@ -28,6 +28,15 @@ module HulasVendor
     User.with_permissions(PERMISSION).where(organization_id: company_id)
   end
 
+  # The person IT chose. Without one, or when that person has left, everybody at the company.
+  def person(ticket, company_id)
+    return if company_id.nil?
+
+    sent = events(ticket, company_id).select { |article| article.preferences['hulas_vendor']['event'] == 'sent' }.last # rubocop:disable Performance/Detect
+    id   = sent&.preferences&.dig('hulas_vendor', 'person_id')
+    people(company_id).find_by(id: id) if id
+  end
+
   def companies
     Organization.where(active: true, id: User.with_permissions(PERMISSION).reorder(nil).select(:organization_id)).reorder(:name)
   end
@@ -88,7 +97,7 @@ module HulasVendor
       ticket_id: ticket.id, internal: true, content_type: 'text/plain', body: content[:text],
       from: user.fullname, to: vendor?(user) ? 'IT' : company.name,
       type: Ticket::Article::Type.find_by!(name: 'note'), sender: Ticket::Article::Sender.find_by!(name: 'Agent'),
-      preferences: { 'hulas_vendor' => { 'event' => event, 'company_id' => company.id, 'company' => company.name, 'shared_id' => content[:shared_id], 'by_vendor' => vendor?(user) }.compact }
+      preferences: { 'hulas_vendor' => { 'event' => event, 'company_id' => company.id, 'company' => company.name, 'shared_id' => content[:shared_id], 'person_id' => content[:person_id], 'by_vendor' => vendor?(user) }.compact }
     )
     article.attachments = content[:files] || []
     article.save!
@@ -163,7 +172,8 @@ module HulasVendorMail
   # Both return false when nobody got the email, so the screen can say so.
   def tell_vendor(ticket, company_id, text)
     url = "#{HulasMail.site}/#vendor/#{ticket.id}"
-    HulasVendor.people(company_id).map { |user| mail(user, ticket, text, url) }.any?
+    person = HulasVendor.person(ticket, company_id)
+    (person ? [person] : HulasVendor.people(company_id)).map { |user| mail(user, ticket, text, url) }.any?
   end
 
   def tell_it(ticket, user, text)
@@ -204,9 +214,16 @@ module HulasVendorMail
       silent = tickets.select { |ticket| silent?(ticket, company_id, days) }
       next if silent.empty?
 
-      rows = silent.map { |ticket| "<li><a href=\"#{HulasMail.site}/#vendor/#{ticket.id}\">#{ERB::Util.html_escape("##{ticket.number} #{ticket.title}")}</a></li>" }.join
-      HulasVendor.people(company_id).each { |user| deliver(user, "Waiting for your answer: #{silent.size}", "<p>We are still waiting for your answer:</p><ul>#{rows}</ul>") }
+      chosen = silent.index_with { |ticket| HulasVendor.person(ticket, company_id) }
+      HulasVendor.people(company_id).each { |user| ask_again(user, silent.select { |ticket| [nil, user].include?(chosen[ticket]) }) }
     end
+  end
+
+  def ask_again(user, tickets)
+    return if tickets.empty?
+
+    rows = tickets.map { |ticket| "<li><a href=\"#{HulasMail.site}/#vendor/#{ticket.id}\">#{ERB::Util.html_escape("##{ticket.number} #{ticket.title}")}</a></li>" }.join
+    deliver(user, "Waiting for your answer: #{tickets.size}", "<p>We are still waiting for your answer:</p><ul>#{rows}</ul>")
   end
 
   def silent?(ticket, company_id, days)

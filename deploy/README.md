@@ -88,12 +88,12 @@ solved in 8. Everything else: answer in 4 hours, solved in 24.
 for example "sap" to one person. The first rule that fits wins. Everything else goes to the IT person with the
 fewest open tickets.
 
-**Vendors:** add outside companies and their people under System settings > Vendors. They get an invitation by
-email. Inside a ticket, IT presses "Send to vendor". The vendor sees only what IT wrote, and the first message if IT
-shares it. They answer on their own screen or by email. Staff never see these messages. After the vendor presses
-"Fixed", IT checks it and either solves the ticket or sends it back. The IT person stays the owner all the time. A
-vendor who does not answer gets a reminder every 2 days, on working days only; change this on the same page. To stop access,
-press "Block".
+**Vendors:** add outside companies and their people under System settings > Vendors. They get an invitation by email.
+Inside a ticket, IT presses "Send to vendor" and can choose one person, who then gets the emails. The vendor sees only
+what IT wrote, and the first message if IT shares it. They answer on their own screen or by email. Staff never see
+these messages. After the vendor presses "Fixed", IT checks it and either solves the ticket or sends it back. The IT
+person stays the owner all the time. A vendor who does not answer gets a reminder every 2 days, on working days only;
+change this on the same page. To stop access, press "Block".
 
 **Teams:** in the Teams channel, add the workflow that posts to a channel when a webhook request is
 received, and copy its address. In Zammad, open Webhook, then "Hulas: Microsoft Teams". Paste the address

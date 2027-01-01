@@ -1131,19 +1131,28 @@
     },
   }
 
+  function personOptions(companies, companyId) {
+    var company = companies.find(function (item) {
+      return String(item.value) === String(companyId)
+    })
+    var people = company ? company.people : []
+    return options(people, people.length === 1 ? people[0].value : '', 'Everyone at this vendor')
+  }
+
   function handoverDialog(ticket, event, state, done) {
     var text = HANDOVER[event]
     class HandoverDialog extends App.ControllerModal {
       content() {
+        var only = state.companies.length === 1 ? state.companies[0].value : ''
         var vendor =
           event === 'sent'
             ? '<label class="hd-field"><span>Vendor</span><select class="form-control" name="company_id" required>' +
-              options(
-                state.companies,
-                state.companies.length === 1 ? state.companies[0].value : '',
-                'Choose a vendor',
-              ) +
-              '</select></label>'
+              options(state.companies, only, 'Choose a vendor') +
+              '</select></label>' +
+              '<label class="hd-field"><span>Person</span><select class="form-control" name="person_id">' +
+              personOptions(state.companies, only) +
+              '</select></label>' +
+              '<p class="hd-hint">This person gets the emails. Others at the same vendor can also open the ticket.</p>'
             : ''
         var share =
           event === 'sent'
@@ -1162,6 +1171,14 @@
           share +
           '<p class="hd-error" role="alert"></p></div>'
         )
+      }
+
+      render() {
+        super.render()
+        var { el } = this
+        el.find('[name=company_id]').on('change', function () {
+          el.find('[name=person_id]').html(personOptions(state.companies, this.value))
+        })
       }
 
       onSubmit(e) {
@@ -1183,6 +1200,7 @@
                 event: event,
                 text: form.find('[name=text]').val(),
                 company_id: form.find('[name=company_id]').val(),
+                person_id: form.find('[name=person_id]').val(),
                 share_first: form.find('[name=share_first]').prop('checked'),
                 files: files,
               },
@@ -1229,7 +1247,7 @@
         '<span>With <b>' +
         esc(state.company) +
         '</b>' +
-        esc(since + back) +
+        esc((state.person ? ' (' + state.person + ')' : '') + since + back) +
         '</span>' +
         '<span class="hd-handover-buttons">' +
         button('message', 'Write to vendor') +
@@ -1401,7 +1419,11 @@
                         ' ago</time></span><b>' +
                         esc(ticket.title) +
                         '</b><span>' +
-                        esc(ticket.topic) +
+                        esc(
+                          [ticket.topic, ticket.person && 'For ' + ticket.person]
+                            .filter(Boolean)
+                            .join(', '),
+                        ) +
                         '</span></a></li>'
                       )
                     })
@@ -1464,7 +1486,9 @@
             vendorChips(data) +
             '<span>' +
             esc(data.topic) +
-            '</span></div>' +
+            '</span>' +
+            (data.person ? '<span>For ' + esc(data.person) + '</span>' : '') +
+            '</div>' +
             '<ol class="hd-messages">' +
             data.messages.map(vendorMessage).join('') +
             '</ol>' +

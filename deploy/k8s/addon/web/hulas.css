@@ -2048,3 +2048,7 @@ button.hd-bar:hover,
     transition: none;
   }
 }
+
+.hd-dialog .hd-hint + .hd-field {
+  margin-top: 16px;
+}
