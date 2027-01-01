@@ -1,7 +1,7 @@
 # Copyright (C) 2012-2027 Zammad Foundation, https://zammad-foundation.org/
 
-# Help pages for the knowledge base. Adds what is missing and never changes a page that exists, so
-# edits made in Zammad stay. New pages are only visible to IT until somebody publishes them.
+# Help pages for the knowledge base. Each page is added once and never changed after that, so edits
+# made in Zammad stay. New pages are only visible to IT until somebody publishes them.
 
 UserInfo.current_user_id = 1
 
@@ -35,9 +35,15 @@ html = lambda do |page|
   parts.join
 end
 
+# Written by customize.rb, which runs first.
+done  = Setting.get('hulas_setup') || []
 added = 0
 add   = lambda do |place, pages|
   Array(pages).each do |page|
+    key = "Help page: #{page['title']}"
+    next if done.include?(key)
+
+    done << key
     next if KnowledgeBase::Answer.joins(:translations).exists?(category: place, knowledge_base_answer_translations: { title: page['title'] })
 
     KnowledgeBase::Answer.create!(
@@ -1596,5 +1602,7 @@ sections.each do |section|
   add.call(top, section['pages'])
   Array(section['categories']).each { |data| add.call(category.call(data, top), data['pages']) }
 end
+
+Setting.set('hulas_setup', done)
 
 puts "Done. #{added} help pages added, #{KnowledgeBase::Answer.count} in total."

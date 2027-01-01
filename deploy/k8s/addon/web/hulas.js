@@ -122,7 +122,9 @@
 
     return (
       '<div class="hd-page">' +
-      '<h1>IT support</h1>' +
+      '<h1>' +
+      esc(App.Config.get('product_name')) +
+      '</h1>' +
       '<form class="hd-filters" aria-label="Filters">' +
       '<div class="hd-segments" role="group" aria-label="Date range">' +
       presets +
@@ -714,7 +716,8 @@
     var { ticket } = sidebar
     return new App.ControllerConfirm({
       head: 'Delete ticket #' + ticket.number + '?',
-      message: 'The ticket, its messages and its files are deleted for good. This cannot be undone.',
+      message:
+        'The ticket, its messages and its files are deleted for good. This cannot be undone.',
       buttonSubmit: 'Delete',
       buttonClass: 'btn--danger',
       container: sidebar.el.closest('.content'),
@@ -975,6 +978,280 @@
     }
   }
 
+  // The settings by task. A screen that is missing here goes to Advanced, so an update cannot hide one.
+  // Second value: what the screen is for, when Zammad's name does not say it.
+  var SETTINGS = [
+    ['People', [['User'], ['Role', 'Permissions'], ['Group'], ['Organization']]],
+    [
+      'Tickets',
+      [
+        ['SystemObject', 'Form fields'],
+        ['CoreWorkflowObject', 'Form rules'],
+        ['Overview', 'Ticket lists'],
+        ['Macros', 'Ticket buttons'],
+        ['TextModule', 'Ready replies'],
+        ['Templates', 'Filled-in tickets'],
+        ['Tags'],
+        ['SettingTicket', 'Number and options'],
+      ],
+    ],
+    [
+      'Automation',
+      [
+        ['TicketRules', 'Topic and person'],
+        ['Trigger', 'Emails and more'],
+        ['Job', 'Repeating jobs'],
+        ['Sla', 'Time limits'],
+        ['Calendars', 'Working hours'],
+        ['Webhook', 'Teams messages'],
+      ],
+    ],
+    ['Email', [['microsoftGraph'], ['Email', 'Other mailboxes, signatures']]],
+    ['Help pages', [['KnowledgeBase']]],
+    [
+      'System',
+      [['SettingBranding', 'Name and logo'], ['SettingSystem'], ['SettingSecurity', 'Sign-in']],
+    ],
+  ]
+
+  function options(list, chosen, empty) {
+    return [{ value: '', label: empty }]
+      .concat(list)
+      .map(function (item) {
+        var selected = String(item.value) === String(chosen || '') ? ' selected' : ''
+        return (
+          '<option value="' + esc(item.value) + '"' + selected + '>' + esc(item.label) + '</option>'
+        )
+      })
+      .join('')
+  }
+
+  // Which words give a new ticket its topic, and who gets it.
+  function installTicketRules() {
+    class TicketRules extends App.ControllerSubContent {
+      constructor(params) {
+        super(params)
+        this.html('<div class="hd-rules"><p>Loading…</p></div>')
+        this.request('GET')
+      }
+
+      request(type, rules) {
+        var self = this
+        this.ajax({
+          id: 'hulas_ticket_rules',
+          type: type,
+          url: this.apiPath + '/hulas/ticket_rules',
+          data: rules && JSON.stringify({ rules: rules }),
+          processData: true,
+          success: function (data) {
+            self.data = data
+            self.draw()
+            if (rules) self.notify({ type: 'success', msg: 'Ticket rules saved.' })
+          },
+          error: function (xhr) {
+            var answer = xhr.responseJSON || {}
+            self.$('.js-save').prop('disabled', false)
+            self.notify({
+              type: 'error',
+              msg: answer.error_human || answer.error || 'This did not work. Please try again.',
+            })
+          },
+        })
+      }
+
+      row(rule) {
+        return (
+          '<li class="hd-rule">' +
+          '<label class="hd-rule-words"><span>Words in the ticket</span><textarea class="form-control" name="words" rows="2" placeholder="printer, toner, scanner">' +
+          esc((rule.words || []).join(', ')) +
+          '</textarea></label>' +
+          '<label><span>Topic</span><select class="form-control" name="topic">' +
+          options(this.data.topics, rule.topic, 'Choose a topic') +
+          '</select></label>' +
+          '<label><span>Give it to</span><select class="form-control" name="owner_id">' +
+          options(this.data.people, rule.owner_id, 'Fewest open tickets') +
+          '</select></label>' +
+          '<label class="hd-rule-check"><input type="checkbox" name="subject_only"' +
+          (rule.subject_only ? ' checked' : '') +
+          '> Look only in the subject</label>' +
+          '<div class="hd-rule-buttons"><button type="button" class="btn btn--text js-up">Move up</button>' +
+          '<button type="button" class="btn btn--text js-remove">Remove</button></div>' +
+          '</li>'
+        )
+      }
+
+      draw() {
+        var self = this
+        this.html(
+          '<div class="hd-rules">' +
+            '<h1>Ticket rules</h1>' +
+            '<p>A new ticket without a topic is compared with these rules from top to bottom. The first rule with one of its words wins. ' +
+            'If somebody already chose a topic, the rule of that topic only chooses the person.</p>' +
+            '<p>Tickets that fit no rule go to the person with the fewest open tickets. So do tickets for somebody who is out of office.</p>' +
+            '<ol class="hd-rule-list">' +
+            this.data.rules
+              .map(function (rule) {
+                return self.row(rule)
+              })
+              .join('') +
+            '</ol>' +
+            '<div class="hd-rule-foot"><button type="button" class="btn js-add">Add a rule</button>' +
+            '<button type="button" class="btn btn--primary js-save">Save</button></div>' +
+            '<p class="hd-rule-note">Topics are the choices of the form field "What do you need help with?". Change them under <a href="#system/object_manager">Objects</a>.</p>' +
+            '</div>',
+        )
+        this.el
+          .off('.rules')
+          .on('click.rules', '.js-add', function () {
+            self.$('.hd-rule-list').append(self.row({}))
+            self.$('.hd-rule textarea').last().trigger('focus')
+          })
+          .on('click.rules', '.js-remove', function () {
+            $(this).closest('.hd-rule').remove()
+          })
+          .on('click.rules', '.js-up', function () {
+            var rule = $(this).closest('.hd-rule')
+            rule.prev().before(rule)
+            $(this).trigger('focus')
+          })
+          .on('click.rules', '.js-save', function () {
+            $(this).prop('disabled', true)
+            self.request('PUT', self.read())
+          })
+      }
+
+      read() {
+        return this.$('.hd-rule')
+          .map(function () {
+            var field = function (name) {
+              return $(this).find('[name="' + name + '"]')
+            }.bind(this)
+            return {
+              words: field('words').val(),
+              topic: field('topic').val(),
+              owner_id: field('owner_id').val(),
+              subject_only: field('subject_only').prop('checked'),
+            }
+          })
+          .get()
+      }
+    }
+    TicketRules.requiredPermission = 'admin.trigger'
+    TicketRules.prototype.header = 'Ticket rules'
+
+    App.Config.set(
+      'TicketRules',
+      {
+        prio: 1,
+        name: 'Ticket rules',
+        parent: '#manage',
+        target: '#manage/ticket_rules',
+        controller: TicketRules,
+        permission: ['admin.trigger'],
+      },
+      'NavBarAdmin',
+    )
+  }
+
+  function installSettingsMenu() {
+    var items = App.Config.get('NavBarAdmin')
+    var hints = {}
+    var place = function (key, target, prio, hint) {
+      if (!items[key]) return
+      items[key].parent = target
+      items[key].prio = prio
+      hints[items[key].target] = hint || ''
+    }
+    _.each(_.keys(items), function (key) {
+      if (items[key].controller) items[key].parent = '#hd-advanced'
+      else delete items[key]
+    })
+    SETTINGS.concat([['Advanced', []]]).forEach(function (group, index) {
+      var target = '#hd-' + group[0].toLowerCase().replace(' ', '-')
+      App.Config.set(
+        'Hulas' + index,
+        { prio: index, name: group[0], target: target, permission: ['admin.*'] },
+        'NavBarAdmin',
+      )
+      group[1].forEach(function (item, position) {
+        place(item[0], target, position, item[1])
+      })
+    })
+
+    var view = 'app/views/generic/navbar_level2/navbar'
+    var original = window.JST[view]
+    window.JST[view] = function (params) {
+      if (params.className !== 'NavBarAdmin') return original.apply(this, arguments)
+
+      var groups = _.filter(params.groups, function (group) {
+        return !_.isEmpty(_.reject(group.items, 'hidden'))
+      })
+      return (
+        '<h2>System settings</h2>' +
+        '<input type="search" class="form-control hd-find" placeholder="Find a setting" aria-label="Find a setting">' +
+        groups
+          .map(function (group) {
+            var links = _.map(group.items, function (item) {
+              var hint = hints[item.target]
+              return (
+                '<li class="' +
+                (item.active ? 'active ' : '') +
+                (item.hidden ? 'hidden' : '') +
+                '"><a href="' +
+                esc(item.target) +
+                '">' +
+                '<span>' +
+                esc(App.i18n.translatePlain(item.name)) +
+                '</span>' +
+                (hint ? '<small>' + esc(hint) + '</small>' : '') +
+                '</a></li>'
+              )
+            }).join('')
+            var list = '<ul class="nav nav-pills nav-stacked">' + links + '</ul>'
+            return group.target === '#hd-advanced'
+              ? '<details class="hd-setting-group"><summary>' +
+                  esc(group.name) +
+                  '</summary>' +
+                  list +
+                  '</details>'
+              : '<section class="hd-setting-group"><h3>' +
+                  esc(group.name) +
+                  '</h3>' +
+                  list +
+                  '</section>'
+          })
+          .join('') +
+        '<p class="hd-none">No setting with this name.</p>'
+      )
+    }
+
+    var update = App.ControllerNavSidebar.prototype.updateNavigation
+    App.ControllerNavSidebar.prototype.updateNavigation = function () {
+      var result = update.apply(this, arguments)
+      this.$('.NavBarAdmin .active').closest('details').prop('open', true)
+      return result
+    }
+
+    $(document)
+      .on('input', '.hd-find', function () {
+        var words = this.value.trim().toLowerCase()
+        var menu = $(this).parent()
+        menu.find('.hd-setting-group li').each(function () {
+          $(this).toggleClass('is-out', this.textContent.toLowerCase().indexOf(words) < 0)
+        })
+        menu.find('.hd-setting-group').each(function () {
+          var group = $(this)
+          group.toggle(group.find('li:not(.is-out):not(.hidden)').length > 0)
+          if (group.is('details')) group.prop('open', !!words || group.find('.active').length > 0)
+        })
+        menu.find('.hd-none').toggle(menu.find('li:not(.is-out):not(.hidden)').length === 0)
+      })
+      .on('keydown', '.hd-find', function (e) {
+        var first = $(this).parent().find('li:not(.is-out):not(.hidden) a')[0]
+        if (e.key === 'Enter' && this.value.trim() && first) first.click()
+      })
+  }
+
   function install() {
     if (App.TicketOverviewTable) installListFilters()
 
@@ -1055,6 +1332,7 @@
       App.Config.get('TicketOverview', 'NavBar').name = 'Ticket Overviews'
     }
 
+    installTicketRules()
     installSettingsMenu()
 
     // Newest ticket first in the side list. Ticket ids grow with time; unsaved new tickets stay on top.
@@ -1195,116 +1473,6 @@
         return result
       }
     }
-  }
-
-  // The settings by task. A screen that is missing here goes to Advanced, so an update cannot hide one.
-  // Second value: what the screen is for, when Zammad's name does not say it.
-  var SETTINGS = [
-    ['People', [['User'], ['Role', 'Permissions'], ['Group'], ['Organization']]],
-    [
-      'Tickets',
-      [
-        ['SystemObject', 'Form fields'],
-        ['CoreWorkflowObject', 'Form rules'],
-        ['Overview', 'Ticket lists'],
-        ['Macros', 'Ticket buttons'],
-        ['TextModule', 'Ready replies'],
-        ['Templates', 'Filled-in tickets'],
-        ['Tags'],
-        ['SettingTicket', 'Number and options'],
-      ],
-    ],
-    [
-      'Automation',
-      [
-        ['Trigger', 'Rules and emails'],
-        ['Job', 'Repeating jobs'],
-        ['Sla', 'Time limits'],
-        ['Calendars', 'Working hours'],
-        ['Webhook', 'Teams messages'],
-      ],
-    ],
-    ['Email', [['microsoftGraph'], ['Email', 'Other mailboxes, signatures']]],
-    ['Help pages', [['KnowledgeBase']]],
-    ['System', [['SettingBranding', 'Name and logo'], ['SettingSystem'], ['SettingSecurity', 'Sign-in']]],
-  ]
-
-  function installSettingsMenu() {
-    var items = App.Config.get('NavBarAdmin')
-    var hints = {}
-    var place = function (key, target, prio, hint) {
-      if (!items[key]) return
-      items[key].parent = target
-      items[key].prio = prio
-      hints[items[key].target] = hint || ''
-    }
-    _.each(_.keys(items), function (key) {
-      if (items[key].controller) items[key].parent = '#hd-advanced'
-      else delete items[key]
-    })
-    SETTINGS.concat([['Advanced', []]]).forEach(function (group, index) {
-      var target = '#hd-' + group[0].toLowerCase().replace(' ', '-')
-      App.Config.set('Hulas' + index, { prio: index, name: group[0], target: target, permission: ['admin.*'] }, 'NavBarAdmin')
-      group[1].forEach(function (item, position) {
-        place(item[0], target, position, item[1])
-      })
-    })
-
-    var view = 'app/views/generic/navbar_level2/navbar'
-    var original = window.JST[view]
-    window.JST[view] = function (params) {
-      if (params.className !== 'NavBarAdmin') return original.apply(this, arguments)
-
-      var groups = _.filter(params.groups, function (group) {
-        return !_.isEmpty(_.reject(group.items, 'hidden'))
-      })
-      return (
-        '<h2>System settings</h2>' +
-        '<input type="search" class="form-control hd-find" placeholder="Find a setting" aria-label="Find a setting">' +
-        groups
-          .map(function (group) {
-            var links = _.map(group.items, function (item) {
-              var hint = hints[item.target]
-              return (
-                '<li class="' + (item.active ? 'active ' : '') + (item.hidden ? 'hidden' : '') + '"><a href="' + esc(item.target) + '">' +
-                '<span>' + esc(App.i18n.translatePlain(item.name)) + '</span>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</a></li>'
-              )
-            }).join('')
-            var list = '<ul class="nav nav-pills nav-stacked">' + links + '</ul>'
-            return group.target === '#hd-advanced'
-              ? '<details class="hd-setting-group"><summary>' + esc(group.name) + '</summary>' + list + '</details>'
-              : '<section class="hd-setting-group"><h3>' + esc(group.name) + '</h3>' + list + '</section>'
-          })
-          .join('') +
-        '<p class="hd-none">No setting with this name.</p>'
-      )
-    }
-
-    var update = App.ControllerNavSidebar.prototype.updateNavigation
-    App.ControllerNavSidebar.prototype.updateNavigation = function () {
-      var result = update.apply(this, arguments)
-      this.$('.NavBarAdmin .active').closest('details').prop('open', true)
-      return result
-    }
-
-    $(document)
-      .on('input', '.hd-find', function () {
-        var words = this.value.trim().toLowerCase()
-        var menu = $(this).parent()
-        menu.find('.hd-setting-group li').each(function () {
-          $(this).toggleClass('is-out', this.textContent.toLowerCase().indexOf(words) < 0)
-        })
-        menu.find('.hd-setting-group').each(function () {
-          var group = $(this)
-          group.toggle(group.find('li:not(.is-out):not(.hidden)').length > 0)
-          if (group.is('details')) group.prop('open', !!words || group.find('.active').length > 0)
-        })
-        menu.find('.hd-none').toggle(menu.find('li:not(.is-out):not(.hidden)').length === 0)
-      })
-      .on('keydown', '.hd-find', function (e) {
-        var first = $(this).parent().find('li:not(.is-out):not(.hidden) a')[0]
-        if (e.key === 'Enter' && this.value.trim() && first) first.click()
-      })
   }
 
   document.documentElement.dataset.theme = 'light'

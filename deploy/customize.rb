@@ -1,37 +1,61 @@
 # Copyright (C) 2012-2027 Zammad Foundation, https://zammad-foundation.org/
 
-# Hulas helpdesk: ticket form, lists and replies for SAP B1 support. Safe to run again.
+# Hulas helpdesk: the first ticket form, lists, emails and replies. Each thing is added once. After that it
+# belongs to System settings: a changed or deleted one is never touched again.
 
 UserInfo.current_user_id = 1
 
-agent    = Role.find_by!(name: 'Agent')
-customer = Role.find_by!(name: 'Customer')
+Setting.find_by(name: 'hulas_setup') || Setting.create!(
+  title: 'Hulas setup', name: 'hulas_setup', area: 'Hulas', description: 'What the setup has already added.', options: {}, state: [], frontend: false
+)
+DONE     = Setting.get('hulas_setup')
+EXISTING = Trigger.exists?(name: 'Hulas: high priority when stuck')
 
-group = Group.find_by!(name: 'IT Support')
-agent.update!(note: 'IT staff: work on all tickets of IT Support.')
-customer.update!(note: 'Hulas staff: ask for help and see only their own tickets.')
-# Access comes from the role, so a new IT person only needs the role Agent.
-agent.permission_grant('knowledge_base.editor') if !agent.with_permission?('knowledge_base.editor')
-agent.group_names_access_map = agent.group_names_access_map.merge(group.name => 'full')
+def once(key)
+  return if DONE.include?(key)
 
-domain = 'hulasgroup.com'
-# Staff must not see each other's tickets. Newer Zammad versions renamed this setting.
-private_tickets = Organization.column_names.include?('shared') ? { shared: false } : { sharing_mode: 'none' }
-company = Organization.find_or_initialize_by(name: 'Hulas Group')
-company.update!(domain: domain, domain_assignment: true, active: true, **private_tickets,
-                note: 'Everyone with a Hulas email address.', created_by_id: 1, updated_by_id: 1)
-User.where(organization_id: nil).where('LOWER(email) LIKE ?', "%@#{domain}").find_each { |user| user.update!(organization: company) }
+  yield
+  DONE << key
+end
 
-it_staff = %w[krishna utshav].index_with { |name| User.where(active: true).reorder(:id).find_by('LOWER(login) LIKE ?', "#{name}.%@#{domain}") }
-it_staff.each do |name, user|
-  if user
-    user.update!(roles: (user.roles.to_a - [customer]) | [agent])
-  else
-    puts "No active account for #{name}. Add it under Users, then run this again."
+# Zammad's own things are only changed on a new installation.
+def at_first(key)
+  once(key) { yield if !EXISTING }
+end
+
+def setting(name, value)
+  once("Setting: #{name}") do
+    current = Setting.find_by!(name: name)
+    Setting.set(name, value) if current.state_current == current.state_initial
   end
 end
 
+agent    = Role.find_by!(name: 'Agent')
+customer = Role.find_by!(name: 'Customer')
+group    = Group.where(active: true).reorder(:id).first
+
+at_first('Roles') do
+  agent.update!(note: 'IT staff: work on all tickets.')
+  customer.update!(note: 'Staff: ask for help and see only their own tickets.')
+  # Access comes from the role, so a new IT person only needs the role Agent.
+  agent.group_names_access_map = agent.group_names_access_map.merge(group.name => 'full')
+end
+once('Role: help pages') { agent.permission_grant('knowledge_base.editor') if !agent.with_permission?('knowledge_base.editor') }
+
+once('Organization') do
+  domain = Setting.get('fqdn').split('.', 2).last
+  next if Organization.exists?(domain_assignment: true)
+
+  # Staff must not see each other's tickets. Newer Zammad versions renamed this setting.
+  private_tickets = Organization.column_names.include?('shared') ? { shared: false } : { sharing_mode: 'none' }
+  company = Organization.find_or_initialize_by(name: Setting.get('organization'))
+  company.update!(domain: domain, domain_assignment: true, active: true, **private_tickets, created_by_id: 1, updated_by_id: 1)
+  User.where(organization_id: nil).where('LOWER(email) LIKE ?', "%@#{domain}").find_each { |user| user.update!(organization: company) }
+end
+
 def field(name, display, position, options, screens)
+  return if ObjectManager::Attribute.get(object: 'Ticket', name: name)
+
   ObjectManager::Attribute.add(
     force: true, object: 'Ticket', name: name, display: display, data_type: 'select',
     data_option: { options: options, default: '', nulloption: true, null: true, multiple: false, translate: false, maxlength: 255 },
@@ -63,7 +87,9 @@ field('staff_answer', 'Was this solved?', 33, { 'yes' => 'Yes', 'no' => 'No' }, 
 ObjectManager::Attribute.migration_execute(false)
 
 def save(model, name, attributes)
-  model.find_or_initialize_by(name: name).update!(created_by_id: 1, updated_by_id: 1, active: true, **attributes)
+  once("#{model}: #{name}") do
+    model.exists?(name: name) || model.create!(name: name, created_by_id: 1, updated_by_id: 1, active: true, **attributes)
+  end
 end
 
 save(CoreWorkflow, 'Hulas: ask for the SAP area', {
@@ -84,42 +110,26 @@ save(Trigger, 'Hulas: high priority when stuck', {
        condition: { **created, 'ticket.can_work' => { 'operator' => 'is', 'value' => ['no'] } },
        perform:   { 'ticket.priority_id' => { 'value' => Ticket::Priority.find_by!(name: '3 high').id.to_s } },
      })
-# Triggers run in name order: the topic must be set before the ticket is assigned.
-{ 'Hulas: SAP emails get the SAP topic' => 'ticket.title', 'Hulas: SAP emails with SAP in text' => 'article.body' }.each do |name, text|
-  save(Trigger, name, {
-         **rule,
-         condition: { **created, text => { 'operator' => 'matches regex', 'value' => '(^|[^a-zA-Z])[Ss][Aa][Pp]([^a-zA-Z]|$)' } },
-         perform:   { 'ticket.help_topic' => { 'value' => 'sap' } },
-       })
-end
 
-if it_staff['utshav']
-  save(Trigger, 'Hulas: SAP tickets to Utshav', {
-         **rule,
-         condition: { **created, 'ticket.help_topic' => { 'operator' => 'is', 'value' => ['sap'] } },
-         perform:   { 'ticket.owner_id' => { 'pre_condition' => 'specific', 'value' => it_staff['utshav'].id.to_s } },
-       })
-end
-
-# A rule per topic for tickets that have none yet. SAP has its own rules, which run after these and win.
-word = ->(words) { "(^|[^a-zA-Z])(#{words})([^a-zA-Z]|$)" }
-{
-  '1 printer'  => ['printer', 'printers?|printing|scanners?|toner|cartridge', true],
-  '2 internet' => ['network', 'wi-?fi|internet|network|vpn', true],
-  '3 computer' => ['computer', 'laptop|computer|desktop|keyboard|mouse|monitor', true],
-  # People write "I sent an email" about anything, so only the subject counts here.
-  '4 email'    => ['email', 'outlook|teams|mailbox|e-?mails?', false],
-}.each do |name, (topic, words, text_too)|
-  places = ['ticket.title', *('article.body' if text_too)]
-  save(Trigger, "Hulas: find topic #{name}", {
-         **rule,
-         condition: { operator: 'AND', conditions: [
-           { name: 'ticket.action', operator: 'is', value: 'create' },
-           { name: 'ticket.help_topic', operator: 'is', value: [''] },
-           { operator: 'OR', conditions: places.map { |place| { name: place, operator: 'matches regex', value: word.call(words) } } },
-         ] },
-         perform:   { 'ticket.help_topic' => { 'value' => topic } },
-       })
+# These rows replace the triggers that did this before. The person for SAP is taken over from them.
+once('Ticket rules') do
+  before = Trigger.where('name LIKE ?', 'Hulas: SAP tickets to %').reorder(:id).first
+  person = before&.perform&.dig('ticket.owner_id', 'value').presence&.to_i
+  row    = ->(topic, words, owner_id: nil, subject_only: false) { { 'topic' => topic, 'words' => words, 'subject_only' => subject_only, 'owner_id' => owner_id } }
+  Setting.find_by(name: 'hulas_ticket_rules') || Setting.create!(
+    title: 'Ticket rules', name: 'hulas_ticket_rules', area: 'Hulas', description: 'Finds the topic and the IT person of a new ticket.', options: {}, frontend: false,
+    state: [
+      row.call('sap', ['sap'], owner_id: person),
+      row.call('printer', %w[printer printers printing scanner scanners toner cartridge]),
+      row.call('network', %w[wifi wi-fi internet network vpn]),
+      row.call('computer', %w[laptop computer desktop keyboard mouse monitor]),
+      # People write "I sent an email" about anything, so only the subject counts here.
+      row.call('email', %w[outlook teams mailbox email emails e-mail], subject_only: true),
+    ]
+  )
+  Trigger.where(name: ['Hulas: SAP emails get the SAP topic', 'Hulas: SAP emails with SAP in text', 'Hulas: find topic 1 printer',
+                       'Hulas: find topic 2 internet', 'Hulas: find topic 3 computer', 'Hulas: find topic 4 email'])
+    .or(Trigger.where('name LIKE ?', 'Hulas: SAP tickets to %')).destroy_all
 end
 
 # Emails to staff. The add-on sends them as replies in the conversation the person started.
@@ -140,7 +150,9 @@ email = lambda do |status, text, to: 'ticket_customer'|
     HTML
   } }
 end
-Trigger.find_by(name: 'auto reply (on new tickets)')&.update!(active: false)
+if !Trigger.exists?(name: 'Hulas: tell staff 1 we got it')
+  once('Trigger: auto reply') { Trigger.find_by(name: 'auto reply (on new tickets)')&.update!(active: false) }
+end
 sender = ->(name) { [Ticket::Article::Sender.find_by!(name: name).id.to_s] }
 save(Trigger, 'Hulas: tell staff 1 we got it', {
        **rule,
@@ -183,40 +195,44 @@ save(Trigger, 'Hulas: remind staff who did not answer', {
 
 # Replies are matched by the conversation, or by the number in the text below it. A number in the
 # subject would start a new conversation in Outlook and Gmail.
-Setting.set('ticket_hook_position', 'none')
-Setting.set('postmaster_follow_up_search_in', %w[references body])
-Setting.set('ticket_subject_size', '250')
+setting('ticket_hook_position', 'none')
+setting('postmaster_follow_up_search_in', %w[references body])
+setting('ticket_subject_size', '250')
 
-signature = Signature.find_or_initialize_by(name: 'Hulas IT Support')
-if signature.new_record?
-  signature.update!(active: true, created_by_id: 1, updated_by_id: 1,
-                    body: %(<div>\#{user.firstname} \#{user.lastname}<br>\#{config.product_name}<br><a href="#{ticket_link}">Open your ticket</a></div>))
+once('Signature') do
+  next if Signature.exists?(name: 'Hulas IT Support')
+
+  signature = Signature.create!(name: 'Hulas IT Support', active: true, created_by_id: 1, updated_by_id: 1,
+                                body: %(<div>\#{user.firstname} \#{user.lastname}<br>\#{config.product_name}<br><a href="#{ticket_link}">Open your ticket</a></div>))
   group.update!(signature: signature) if group.signature.nil? || group.signature.name == 'default'
 end
 
-# Working hours and time limits are only added once, so changes made in Zammad stay.
-calendar = Calendar.find_by(name: 'Hulas working hours') || Calendar.create!(
-  name: 'Hulas working hours', timezone: Setting.get('timezone_default').presence || 'Asia/Kathmandu', default: true, created_by_id: 1, updated_by_id: 1,
-  business_hours: %w[mon tue wed thu fri sat sun].index_with { |day| { 'active' => day != 'sat', 'timeframes' => [['10:00', '18:00']] } }
-)
-working_day = 8 * 60
-{
-  "Hulas 1: can't work"      => [{ 'ticket.can_work' => { 'operator' => 'is', 'value' => ['no'] } }, 60, working_day],
-  'Hulas 2: everything else' => [{}, 4 * 60, 3 * working_day],
-}.each do |name, (condition, first_answer, solution)|
-  next if Sla.exists?(name: name)
+once('Working hours and limits') do
+  next if Sla.exists?
 
-  Sla.create!(name: name, calendar: calendar, condition: condition, first_response_time: first_answer, solution_time: solution, created_by_id: 1, updated_by_id: 1)
+  calendar = Calendar.find_by(name: 'Hulas working hours') || Calendar.create!(
+    name: 'Hulas working hours', timezone: Setting.get('timezone_default').presence || 'Asia/Kathmandu', default: true, created_by_id: 1, updated_by_id: 1,
+    business_hours: %w[mon tue wed thu fri sat sun].index_with { |day| { 'active' => day != 'sat', 'timeframes' => [['10:00', '18:00']] } }
+  )
+  working_day = 8 * 60
+  {
+    "Hulas 1: can't work"      => [{ 'ticket.can_work' => { 'operator' => 'is', 'value' => ['no'] } }, 60, working_day],
+    'Hulas 2: everything else' => [{}, 4 * 60, 3 * working_day],
+  }.each do |name, (condition, first_answer, solution)|
+    Sla.create!(name: name, calendar: calendar, condition: condition, first_response_time: first_answer, solution_time: solution, created_by_id: 1, updated_by_id: 1)
+  end
 end
 
 # The address of the Teams channel is a secret, so it is entered in Zammad and not here.
-teams = Webhook.find_by(name: 'Hulas: Microsoft Teams') || Webhook.create!(
-  name: 'Hulas: Microsoft Teams', endpoint: 'https://example.com/paste-the-teams-address-here', active: false, ssl_verify: true,
-  pre_defined_webhook_type: 'MicrosoftTeams', customized_payload: false, created_by_id: 1, updated_by_id: 1
-)
-save(Trigger, 'Hulas: tell Teams about new tickets', {
-       **rule, condition: created, perform: { 'notification.webhook' => { 'webhook_id' => [teams.id] } }
-     })
+once('Teams') do
+  teams = Webhook.find_by(name: 'Hulas: Microsoft Teams') || Webhook.create!(
+    name: 'Hulas: Microsoft Teams', endpoint: 'https://example.com/paste-the-teams-address-here', active: false, ssl_verify: true,
+    pre_defined_webhook_type: 'MicrosoftTeams', customized_payload: false, created_by_id: 1, updated_by_id: 1
+  )
+  save(Trigger, 'Hulas: tell Teams about new tickets', {
+         **rule, condition: created, perform: { 'notification.webhook' => { 'webhook_id' => [teams.id] } }
+       })
+end
 
 days = ->(names) { %w[Mon Tue Wed Thu Fri Sat Sun].index_with { |day| names.include?(day) } }
 {
@@ -251,12 +267,16 @@ state = ->(name) { { 'value' => Ticket::State.find_by!(name: name).id.to_s } }
 end
 
 list = lambda do |name, link, prio, condition, columns = %w[title customer help_topic priority owner created_at]|
-  overview = Overview.find_by(link: link) || Overview.new(link: link)
-  overview.update!(
-    name: name, prio: prio, role_ids: [agent.id], condition: condition, active: true, created_by_id: 1, updated_by_id: 1,
-    order: { 'by' => 'created_at', 'direction' => 'DESC' },
-    view: { 's' => columns, 'view_mode_default' => 's' }
-  )
+  once("Overview: #{link}") do
+    overview = Overview.find_or_initialize_by(link: link)
+    next if EXISTING && overview.persisted?
+
+    overview.update!(
+      name: name, prio: prio, role_ids: [agent.id], condition: condition, active: true, created_by_id: 1, updated_by_id: 1,
+      order: { 'by' => 'created_at', 'direction' => 'DESC' },
+      view: { 's' => columns, 'view_mode_default' => 's' }
+    )
+  end
 end
 
 open_states = { 'operator' => 'is', 'value' => Ticket::State.by_category_ids(:open).map(&:to_s) }
@@ -272,16 +292,20 @@ list.call('SAP B1', 'sap_b1', 30, {
           }, %w[title customer sap_area priority owner created_at])
 list.call('Waiting', 'waiting', 40, { 'ticket.state_id' => waiting })
 list.call('All open', 'all_open', 50, { 'ticket.state_id' => open_states })
-Overview.where(link: %w[my_pending_reached my_subscribed_tickets all_pending_reached all_escalated my_replacement_tickets my_organization_tickets])
-  .find_each { |overview| overview.update!(active: false) }
+at_first('Zammad lists') do
+  Overview.where(link: %w[my_pending_reached my_subscribed_tickets all_pending_reached all_escalated my_replacement_tickets my_organization_tickets])
+    .find_each { |overview| overview.update!(active: false) }
+end
 
-Setting.set('ui_ticket_create_available_types', %w[phone-in email-out])
-User.find_by(login: 'nicole.braun@zammad.org')&.update!(active: false)
+setting('ui_ticket_create_available_types', %w[phone-in email-out])
+at_first('Sample user') { User.find_by(login: 'nicole.braun@zammad.org')&.update!(active: false) }
 
 twelve_hours = 12.hours.to_i.to_s
-Setting.set('session_timeout', %w[default admin ticket.agent ticket.customer].index_with(twelve_hours))
-Setting.set('user_create_account', false)
-Setting.set('api_password_access', false)
-Setting.set('two_factor_authentication_method_authenticator_app', true)
+setting('session_timeout', %w[default admin ticket.agent ticket.customer].index_with(twelve_hours))
+setting('user_create_account', false)
+setting('api_password_access', false)
+setting('two_factor_authentication_method_authenticator_app', true)
+
+Setting.set('hulas_setup', DONE)
 
 puts 'Done. Restart Zammad to load the new form fields.'

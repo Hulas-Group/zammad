@@ -61,7 +61,7 @@ Decide what should happen to mail already in the mailbox before you connect it.
 ## Copy both IT people on every ticket
 
 Under Admin > Users, add each person with the role Agent. The role gives Full access to IT Support, so leave
-the group table empty. `deploy/customize.rb` gives Krishna and Utshav this role if their accounts exist. The
+the group table empty. The
 assigned person gets a mail for a new ticket, an answer, a reminder and an overdue ticket. For mails about
 replies on other people's tickets too, each person changes their own notification settings in their profile.
 
@@ -74,16 +74,19 @@ conversation. Answers are matched by the conversation or by the number in the qu
 
 | What | When | Change it in Zammad under |
 | --- | --- | --- |
-| Received, in progress, waiting, solved | On each change, to the person who asked | Trigger (reset by `customize.rb`) |
+| Received, in progress, waiting, solved | On each change, to the person who asked | Trigger |
 | "Was this solved?" | With the solved email. "No" opens the ticket again | |
-| Reminder to the person who asked | When the waiting time ends, then every 3 days, up to 2 weeks | Trigger (reset by `customize.rb`) |
+| Reminder to the person who asked | When the waiting time ends, then every 3 days, up to 2 weeks | Trigger |
 | Reminder to IT | Waiting time over, 15 minutes before a limit, and when it is overdue | SLAs |
 | Open tickets of each IT person | Working days at 10:00 | Calendars |
 | Numbers of the week | Sundays at 10:00, to everyone who may see reports | Roles |
 
 Time limits count working hours, Sunday to Friday from 10:00 to 18:00. Can't work: answer in 1 hour,
-solved in 8. Everything else: answer in 4 hours, solved in 24. `deploy/customize.rb` adds the hours and
-limits only once, so changes made in Zammad stay.
+solved in 8. Everything else: answer in 4 hours, solved in 24.
+
+**Ticket rules:** System settings > Ticket rules decides which words give a ticket its topic and who gets it,
+for example "sap" to one person. The first rule that fits wins. Everything else goes to the IT person with the
+fewest open tickets.
 
 **Teams:** in the Teams channel, add the workflow that posts to a channel when a webhook request is
 received, and copy its address. In Zammad, open Webhook, then "Hulas: Microsoft Teams". Paste the address
@@ -92,8 +95,8 @@ as the endpoint and set it to active. Treat the address like a password.
 **Help pages:** 93 pages are under Knowledge Base: SAP Business One by module, Windows, internet, VPN,
 email, printers and passwords. At first only IT sees them. Open a page, check the yellow box, try the steps,
 delete the box and publish. Published pages can be read by anybody on the internet who has the address, so
-keep passwords, server names and customer data out of them. `deploy/help_pages.rb` adds missing pages and never
-changes an existing one. A page that you delete or rename comes back when that file changes; archive it instead.
+keep passwords, server names and customer data out of them. Each page is added once. After that, pages that you
+change, rename or delete stay that way.
 
 ## Hulas look, dashboard and SAP B1 form
 
@@ -101,13 +104,13 @@ The parts:
 
 - `deploy/k8s/addon`: the dashboard, colours, logo and ticket buttons. Kubernetes mounts these files
   into the official Zammad image.
-- `deploy/k8s/addon/hulas_auto_assign.rb`: gives each new ticket to the IT person with the fewest open
-  tickets. People who are out of office are skipped, and so are administrators when others are available.
+- `deploy/k8s/addon/hulas_auto_assign.rb`: applies the ticket rules. People who are out of office are skipped,
+  and so are administrators when others are available.
 - `deploy/k8s/addon/hulas_mail.rb`, `hulas_reports.rb` and `hulas_solved_controller.rb`: emails, reports
   and the "Was this solved?" page.
 - `deploy/help_pages.rb`: the first help pages.
-- `deploy/customize.rb`: the ticket form, lists, ready-made replies, button actions and security
-  settings. It overwrites the automatic emails and the default lists. Existing tickets stay.
+- `deploy/customize.rb`: adds the first ticket form, lists, emails, ready-made replies, buttons and security
+  settings. Each is added once and then belongs to System settings. The script never changes it again.
 
 If the add-on ever breaks after an update, remove its mounts from `deploy/k8s/zammad.yaml` and apply
 again. Zammad then shows its normal screens.
@@ -164,8 +167,7 @@ The server runs what is on the `main` branch. Merge a change into `main`, then o
 
 It makes a backup, gets `main`, applies it, waits until Zammad runs and checks the site. If Zammad does
 not start, it puts the previous setup back, except after a change of the Zammad version. It runs
-`deploy/customize.rb` only when that file changed, because running it resets later changes to the
-things it sets up. The site is down for a few minutes each time Zammad restarts.
+`deploy/customize.rb` only when that file changed. It adds new things and leaves your settings alone.
 
 ## Update Zammad
 
