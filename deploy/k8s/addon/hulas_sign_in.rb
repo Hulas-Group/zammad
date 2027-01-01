@@ -19,7 +19,7 @@ module HulasSignIn
 
   # "scrum-master" => the role "Scrum master"
   def roles
-    Role.where(active: true).reorder(:id).index_by { |role| role.name.parameterize }.except('').first(MAX_ROLES).to_h
+    Role.where(active: true).reorder(:name).index_by { |role| role.name.parameterize }.except('').first(MAX_ROLES).to_h
   end
 
   def list(options = Setting.get(OPTIONS))
@@ -27,7 +27,7 @@ module HulasSignIn
       module:          options['identifier'].presence || 'helpdesk',
       title:           'IT Helpdesk',
       description:     'Ask IT for help and follow your requests.',
-      access:          roles.map { |key, role| { key: PREFIX + key, label: (role.note.presence || role.name).squish.truncate(100) } },
+      access:          roles.map { |key, role| { key: PREFIX + key, label: role.name, help: role.note.to_s.squish.truncate(200) } },
       suggested_roles: roles.to_h { |key, role| [role.name, [PREFIX + key]] },
     }
   end
@@ -149,4 +149,9 @@ Rails.application.config.to_prepare do
   Setting.after_commit(on: :update) { HulasSignIn.publish(state_current['value']) if name == HulasSignIn::OPTIONS }
   Role.after_commit { HulasSignIn.publish(Setting.get(HulasSignIn::OPTIONS)) if Setting.get('auth_openid_connect') }
   OmniAuth::Strategies::OidcDatabase.singleton_class.prepend(HulasSignIn::Secret)
+end
+
+# Each start of the website sends the list, so the portal knows the roles without anybody pressing a button.
+Rails.application.config.after_initialize do
+  Thread.new { Rails.application.executor.wrap { HulasSignIn.publish(Setting.get(HulasSignIn::OPTIONS)) if Setting.get('auth_openid_connect') } } if defined?(Puma::Launcher)
 end
