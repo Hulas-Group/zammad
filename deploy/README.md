@@ -76,7 +76,8 @@ Staff sign in through `auth.hulasgroup.com`, and the portal `app.hulasgroup.com`
 
 Give the roles in the portal under Access > Hulas Group. They become the roles here at the next sign-in. Admin and
 Scrum master include Agent. Roles of other companies give no rights here. Roles ticked in Zammad itself stay, and the
-portal never removes those. The portal takes the roles over once: it does not add or rename one by itself later.
+portal never removes those. The helpdesk sends its roles at each start and after
+each change of a role. For a new one, press "Read the list again" on the page of the module.
 
 ## Copy both IT people on every ticket
 
