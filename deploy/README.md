@@ -62,19 +62,21 @@ Decide what should happen to mail already in the mailbox before you connect it.
 
 Staff sign in through `auth.hulasgroup.com`, and the portal `app.hulasgroup.com` gives the IT roles.
 
-1. In the portal, Modules > Add module: enter `https://helpdesk.hulasgroup.com` and choose "Read the application".
-   Tick all companies and "The application does it", then save.
+1. In the portal, Modules > Add module > "Fill in by hand": the link `https://helpdesk.hulasgroup.com`, all
+   companies, "The application does it", only the role Admin, and "Role-based access" ticked. The portal cannot read
+   the helpdesk by itself, because the helpdesk has an address inside the office network.
 2. Copy the client ID and the secret from the page of the module.
 3. Here, under System settings > Security > Third-party Applications, turn on OpenID Connect with the issuer
-   `https://auth.hulasgroup.com/realms/hulas`, the client ID as identifier, the client secret and PKCE.
+   `https://auth.hulasgroup.com/realms/hulas`, the client ID as identifier, the client secret and PKCE. Submit sends
+   the roles of the helpdesk to the portal, under the names they have here.
 4. Set "Automatic account link on initial logon" to yes. Otherwise everybody who already has an account gets
    "Email address is already used for another user".
 5. Sign in once with the new button before you turn the old Microsoft button off. The app registration for the
    support mailbox stays. Keep one admin with a password, and the passwords of the vendors.
 
-Give the roles in the portal under Access > Hulas Group. Agent, Scrum master and Admin become the roles here at the
-next sign-in. Roles of other companies give no IT rights. Roles ticked in Zammad itself stay, and the portal never
-removes those.
+Give the roles in the portal under Access > Hulas Group. They become the roles here at the next sign-in. Admin and
+Scrum master include Agent. Roles of other companies give no rights here. Roles ticked in Zammad itself stay, and the
+portal never removes those. The portal takes the roles over once: it does not add or rename one by itself later.
 
 ## Copy both IT people on every ticket
 
