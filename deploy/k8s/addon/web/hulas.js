@@ -1,4 +1,4 @@
-// Copyright (C) 2012-2026 Zammad Foundation, https://zammad-foundation.org/
+// Copyright (C) 2012-2027 Zammad Foundation, https://zammad-foundation.org/
 
 // Hulas dashboard, ticket filters and ticket buttons, on top of Zammad's own interface.
 // This file runs before Zammad defines `__`, and its texts are not in the translation catalog.
@@ -1039,6 +1039,9 @@
             .append($('<b></b>').text(user.displayName()), $('<small></small>').text(role))
             .insertAfter(this.el.find('.user-menu .js-avatar'))
         }
+        this.el.find('.user-menu > .settings > a').each(function () {
+          $('<span class="hd-link"></span>').text(this.title).appendTo(this)
+        })
         return result
       }
       // The side list already shows opened tickets, and the other links lead to Zammad's own pages.
@@ -1051,6 +1054,8 @@
       personal.Admin.name = 'System settings'
       App.Config.get('TicketOverview', 'NavBar').name = 'Ticket Overviews'
     }
+
+    installSettingsMenu()
 
     // Newest ticket first in the side list. Ticket ids grow with time; unsaved new tickets stay on top.
     var newest = function (link) {
@@ -1190,6 +1195,116 @@
         return result
       }
     }
+  }
+
+  // The settings by task. A screen that is missing here goes to Advanced, so an update cannot hide one.
+  // Second value: what the screen is for, when Zammad's name does not say it.
+  var SETTINGS = [
+    ['People', [['User'], ['Role', 'Permissions'], ['Group'], ['Organization']]],
+    [
+      'Tickets',
+      [
+        ['SystemObject', 'Form fields'],
+        ['CoreWorkflowObject', 'Form rules'],
+        ['Overview', 'Ticket lists'],
+        ['Macros', 'Ticket buttons'],
+        ['TextModule', 'Ready replies'],
+        ['Templates', 'Filled-in tickets'],
+        ['Tags'],
+        ['SettingTicket', 'Number and options'],
+      ],
+    ],
+    [
+      'Automation',
+      [
+        ['Trigger', 'Rules and emails'],
+        ['Job', 'Repeating jobs'],
+        ['Sla', 'Time limits'],
+        ['Calendars', 'Working hours'],
+        ['Webhook', 'Teams messages'],
+      ],
+    ],
+    ['Email', [['microsoftGraph'], ['Email', 'Other mailboxes, signatures']]],
+    ['Help pages', [['KnowledgeBase']]],
+    ['System', [['SettingBranding', 'Name and logo'], ['SettingSystem'], ['SettingSecurity', 'Sign-in']]],
+  ]
+
+  function installSettingsMenu() {
+    var items = App.Config.get('NavBarAdmin')
+    var hints = {}
+    var place = function (key, target, prio, hint) {
+      if (!items[key]) return
+      items[key].parent = target
+      items[key].prio = prio
+      hints[items[key].target] = hint || ''
+    }
+    _.each(_.keys(items), function (key) {
+      if (items[key].controller) items[key].parent = '#hd-advanced'
+      else delete items[key]
+    })
+    SETTINGS.concat([['Advanced', []]]).forEach(function (group, index) {
+      var target = '#hd-' + group[0].toLowerCase().replace(' ', '-')
+      App.Config.set('Hulas' + index, { prio: index, name: group[0], target: target, permission: ['admin.*'] }, 'NavBarAdmin')
+      group[1].forEach(function (item, position) {
+        place(item[0], target, position, item[1])
+      })
+    })
+
+    var view = 'app/views/generic/navbar_level2/navbar'
+    var original = window.JST[view]
+    window.JST[view] = function (params) {
+      if (params.className !== 'NavBarAdmin') return original.apply(this, arguments)
+
+      var groups = _.filter(params.groups, function (group) {
+        return !_.isEmpty(_.reject(group.items, 'hidden'))
+      })
+      return (
+        '<h2>System settings</h2>' +
+        '<input type="search" class="form-control hd-find" placeholder="Find a setting" aria-label="Find a setting">' +
+        groups
+          .map(function (group) {
+            var links = _.map(group.items, function (item) {
+              var hint = hints[item.target]
+              return (
+                '<li class="' + (item.active ? 'active ' : '') + (item.hidden ? 'hidden' : '') + '"><a href="' + esc(item.target) + '">' +
+                '<span>' + esc(App.i18n.translatePlain(item.name)) + '</span>' + (hint ? '<small>' + esc(hint) + '</small>' : '') + '</a></li>'
+              )
+            }).join('')
+            var list = '<ul class="nav nav-pills nav-stacked">' + links + '</ul>'
+            return group.target === '#hd-advanced'
+              ? '<details class="hd-setting-group"><summary>' + esc(group.name) + '</summary>' + list + '</details>'
+              : '<section class="hd-setting-group"><h3>' + esc(group.name) + '</h3>' + list + '</section>'
+          })
+          .join('') +
+        '<p class="hd-none">No setting with this name.</p>'
+      )
+    }
+
+    var update = App.ControllerNavSidebar.prototype.updateNavigation
+    App.ControllerNavSidebar.prototype.updateNavigation = function () {
+      var result = update.apply(this, arguments)
+      this.$('.NavBarAdmin .active').closest('details').prop('open', true)
+      return result
+    }
+
+    $(document)
+      .on('input', '.hd-find', function () {
+        var words = this.value.trim().toLowerCase()
+        var menu = $(this).parent()
+        menu.find('.hd-setting-group li').each(function () {
+          $(this).toggleClass('is-out', this.textContent.toLowerCase().indexOf(words) < 0)
+        })
+        menu.find('.hd-setting-group').each(function () {
+          var group = $(this)
+          group.toggle(group.find('li:not(.is-out):not(.hidden)').length > 0)
+          if (group.is('details')) group.prop('open', !!words || group.find('.active').length > 0)
+        })
+        menu.find('.hd-none').toggle(menu.find('li:not(.is-out):not(.hidden)').length === 0)
+      })
+      .on('keydown', '.hd-find', function (e) {
+        var first = $(this).parent().find('li:not(.is-out):not(.hidden) a')[0]
+        if (e.key === 'Enter' && this.value.trim() && first) first.click()
+      })
   }
 
   document.documentElement.dataset.theme = 'light'

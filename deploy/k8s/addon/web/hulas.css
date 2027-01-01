@@ -371,12 +371,65 @@
   fill: var(--hd-muted);
 }
 
-.navigation .user-menu > li:not(.user) {
-  flex: 0 0 44px;
+.navigation .user-menu {
+  flex-flow: row wrap;
 }
 
-.navigation .user-menu > li:not(.user) .list-button::before {
-  inset: 8px 2px;
+.navigation .user-menu:has(.settings:not(.add)) {
+  padding-top: 6px;
+}
+
+.navigation .user-menu > .user {
+  flex: 1 0 100%;
+  height: 60px;
+  border-right: 0;
+}
+
+.navigation .user-menu:has(.settings:not(.add)) > .user {
+  margin-top: 6px;
+  border-top: 1px solid var(--hd-line);
+}
+
+.navigation .user-menu > .settings {
+  flex: 0 0 100%;
+  order: -1;
+  height: 40px;
+  padding: 0 12px;
+  border-right: 0;
+}
+
+.navigation .user-menu > .settings .list-button {
+  gap: 15px;
+  justify-content: flex-start;
+  height: 100%;
+  padding: 0 15px;
+  color: var(--hd-ink);
+  text-decoration: none;
+}
+
+.navigation .user-menu > .settings .list-button::before {
+  inset: 1px 0;
+}
+
+.navigation .user-menu > .settings:hover .list-button::before {
+  background: var(--hd-soft);
+}
+
+.navigation .user-menu > .settings.is-active .list-button,
+body:has(.content.active > .NavBarAdmin) .user-menu [href='#manage'] {
+  color: var(--hd-accent-text);
+  font-weight: 500;
+}
+
+.navigation .user-menu > .settings.is-active .list-button::before,
+body:has(.content.active > .NavBarAdmin) .navigation .user-menu .settings [href='#manage']::before {
+  content: '';
+  position: absolute;
+  background: var(--hd-accent-soft);
+}
+
+.hd-link {
+  position: relative;
 }
 
 .navigation .user-menu > li:not(.user):hover .user-menu-icon,
@@ -440,6 +493,7 @@
 
 .navigation-collapsed .hd-name,
 .navigation-collapsed .hd-account,
+.navigation-collapsed .hd-link,
 .navigation-collapsed .hd-tickets,
 .navigation-collapsed .hd-new span,
 .navigation-collapsed .hd-card {
@@ -456,8 +510,195 @@
   padding-left: 4px;
 }
 
+/* Zammad's own narrow layout uses #app. */
+#app.navigation-collapsed .user-menu {
+  flex-flow: column nowrap;
+}
+
+#app.navigation-collapsed .user-menu > li {
+  flex: none;
+  padding: 0 4px;
+}
+
+#app.navigation-collapsed .user-menu .list-button {
+  justify-content: center;
+  padding: 0;
+}
+
+#app.navigation-collapsed .user-menu .user .list-button {
+  height: 60px;
+}
+
+#app.navigation-collapsed .user-menu .dropdown-menu {
+  right: auto;
+  width: 220px;
+}
+
+#app.navigation-collapsed .NavBarAdmin,
+#app.navigation-collapsed .NavBarProfile {
+  flex: 0 0 260px;
+  width: 260px;
+}
+
+#app.navigation-collapsed .NavBarAdmin + .main,
+#app.navigation-collapsed .NavBarProfile + .main {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  padding: 16px;
+}
+
+#app.navigation-collapsed .navigation > .search input::placeholder {
+  color: transparent;
+}
+
 .navigation-collapsed .navigation .tasks-navigation .nav-tab {
   padding: 10px 4px;
+}
+
+/* System settings */
+
+.NavBarAdmin,
+.NavBarProfile {
+  width: 292px;
+  padding: 20px 14px 32px;
+  border-color: var(--hd-line);
+}
+
+.NavBarAdmin h2,
+.NavBarProfile h2 {
+  margin: 0 10px 14px;
+  color: var(--hd-ink);
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.NavBarAdmin .hd-find {
+  height: 38px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+}
+
+.hd-setting-group {
+  margin-top: 16px;
+}
+
+.NavBarAdmin .hd-setting-group h3,
+.hd-setting-group summary {
+  margin: 0 10px 4px;
+  color: var(--hd-muted);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.hd-setting-group summary {
+  display: list-item;
+  cursor: pointer;
+}
+
+.hd-setting-group .is-out {
+  display: none;
+}
+
+.NavBarAdmin .nav-pills.nav-stacked > li > a,
+.NavBarProfile .nav-pills.nav-stacked > li > a {
+  gap: 10px;
+  align-items: baseline;
+  justify-content: space-between;
+  height: 36px;
+  margin: 0 0 1px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  color: var(--hd-ink);
+  line-height: 36px;
+}
+
+.NavBarAdmin .nav-pills.nav-stacked > li:hover > a,
+.NavBarProfile .nav-pills.nav-stacked > li:hover > a {
+  background: var(--hd-soft);
+}
+
+.NavBarAdmin .nav-pills.nav-stacked > li.active > a,
+.NavBarProfile .nav-pills.nav-stacked > li.active > a {
+  color: var(--hd-accent-text);
+  font-weight: 500;
+  background: var(--hd-accent-soft);
+}
+
+.NavBarAdmin .nav-pills small {
+  overflow: hidden;
+  color: var(--hd-muted);
+  font-size: 12px;
+  font-weight: 400;
+  text-overflow: ellipsis;
+}
+
+.NavBarAdmin + .main,
+.NavBarProfile + .main {
+  padding: 24px 28px 40px;
+}
+
+.NavBarAdmin + .main .page-header {
+  margin-bottom: 18px;
+}
+
+.NavBarAdmin + .main .page-header h1,
+.NavBarProfile + .main .page-header h1 {
+  color: var(--hd-ink);
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.NavBarAdmin + .main .page-header h1 small {
+  display: none;
+}
+
+.NavBarAdmin + .main .searchfield {
+  max-width: 420px;
+}
+
+.NavBarAdmin + .main .searchfield .form-control {
+  border-radius: 8px;
+}
+
+.NavBarAdmin + .main .table-overview .table {
+  overflow: hidden;
+  border: 1px solid var(--hd-line);
+  border-radius: 8px;
+  background: var(--hd-surface);
+}
+
+.NavBarAdmin + .main .table-overview .table th {
+  color: var(--hd-muted);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  background: var(--hd-surface);
+}
+
+.NavBarAdmin + .main .nav-tabs > li > a,
+.NavBarAdmin + .main .tabs .tab {
+  color: var(--hd-muted);
+}
+
+.NavBarAdmin + .main .nav-tabs > li > a:hover,
+.NavBarAdmin + .main .tabs .tab:hover {
+  color: var(--hd-ink);
+}
+
+.NavBarAdmin + .main .nav-tabs > li.active > a,
+.NavBarAdmin + .main .tabs .tab.active {
+  color: var(--hd-accent-text);
+  font-weight: 500;
+  background: var(--hd-accent-soft);
+}
+
+.NavBarAdmin + .main .table-overview .table td {
+  height: 44px;
+  color: var(--hd-ink);
 }
 
 /* Hulas mark instead of Zammad's bird */
