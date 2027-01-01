@@ -1251,7 +1251,15 @@
         '</span>'
       )
     }
-    if (!state.companies.length) return ''
+    if (!state.companies.length) {
+      return (
+        '<span>No vendor is ready yet. A vendor needs an active person with a company. ' +
+        (App.User.current().permission('admin.user')
+          ? '<a href="#manage/vendors">Add a vendor</a>'
+          : 'Please ask an administrator.') +
+        '</span><span class="hd-handover-buttons"><button type="button" class="btn" disabled>Send to vendor</button></span>'
+      )
+    }
     return (
       '<span>' +
       (state.step === 'done'
@@ -1601,7 +1609,9 @@
                       '<tr' +
                       (person.active ? '' : ' class="is-off"') +
                       '><td>' +
-                      esc(person.company) +
+                      (person.company
+                        ? esc(person.company)
+                        : '<span class="hd-error">No company. Set the organization under Users.</span>') +
                       '</td><td>' +
                       esc(person.name) +
                       '</td><td>' +
