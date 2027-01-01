@@ -70,6 +70,10 @@ start() {
 
 apply() {
   local before=$1 new
+  # The server checks everything first, so a mistake in the files changes nothing.
+  if [ -n "$before" ]; then
+    kubectl apply -k deploy/k8s --dry-run=server > /dev/null || fail "The cluster does not accept the new files, so nothing was changed."
+  fi
   new=$(kubectl kustomize deploy/k8s | awk '$1 == "image:" && $2 ~ /zammad/ && !v { v = $2 } END { print v }')
   [ -n "$new" ] || fail "No Zammad version found in deploy/k8s."
   if [ -n "$before" ] && [ "$before" != "$new" ]; then stop_for_update "$new"; fi
