@@ -58,6 +58,22 @@ Zammad connects through an app registration, which a Microsoft 365 admin creates
 
 Decide what should happen to mail already in the mailbox before you connect it.
 
+## Sign in with the Hulas portal
+
+Staff sign in through `auth.hulasgroup.com` (repository `hulas-identity`), which also gives the IT roles. The
+steps and the values are in `docs/guides/helpdesk.md` there. In short, under System settings > Security >
+Third-party Applications:
+
+1. Turn on OpenID Connect with the issuer `https://auth.hulasgroup.com/realms/hulas`, the identifier `helpdesk`
+   and PKCE.
+2. Set "Automatic account link on initial logon" to yes. Otherwise everybody who already has an account gets
+   "Email address is already used for another user".
+3. Sign in once with the new button before you turn the old Microsoft button off. The app registration for the
+   support mailbox stays. Keep one admin with a password, and the passwords of the vendors.
+
+The portal roles agent, scrum-master and admin of Hulas Group become the roles here at the next sign-in. Roles
+ticked in Zammad itself stay, and the portal never removes those.
+
 ## Copy both IT people on every ticket
 
 Under Admin > Users, add each person with the role Agent. The role gives Full access to IT Support, so leave
@@ -139,6 +155,7 @@ The parts:
   `hulas_vendors_controller.rb`: the work with outside vendors.
 - `deploy/k8s/addon/hulas_board.rb`, `hulas_board_controller.rb`, `hulas_sprints_controller.rb`, `web/board.js` and
   `web/board.css`: the board and the sprints.
+- `deploy/k8s/addon/hulas_sign_in.rb`: the roles that the Hulas portal gives.
 - `deploy/k8s/addon/hulas_anydesk.rb` and `hulas_anydesk_controller.rb`: the AnyDesk ID of each person.
 - `deploy/k8s/addon/hulas_notices.rb` and `hulas_notices_controller.rb`: notifications in the browser.
 - `deploy/k8s/addon/hulas_mail.rb`, `hulas_reports.rb` and `hulas_solved_controller.rb`: emails, reports

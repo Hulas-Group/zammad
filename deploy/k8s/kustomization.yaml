@@ -46,6 +46,7 @@ configMapGenerator:
       - addon/hulas_websocket.rb
       - addon/hulas_notices.rb
       - addon/hulas_anydesk.rb
+      - addon/hulas_sign_in.rb
       - addon/hulas_notices_controller.rb
       - addon/hulas_anydesk_controller.rb
       - addon/hulas_notices_controller_policy.rb
