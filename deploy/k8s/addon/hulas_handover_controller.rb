@@ -26,7 +26,7 @@ class HulasHandoverController < ApplicationController
     raise Exceptions::UnprocessableContent, __('This action does not exist.') if !MAIL.key?(event)
 
     company_id = event == 'sent' ? company.id : ticket.vendor_org
-    HulasVendor.act(ticket, event, user: current_user, text: text(event), files: files_param, company_id: company_id, shared_id: shared_id(event))
+    HulasVendor.act(ticket, event, user: current_user, text: text(event), files: files_param, company_id: company_id, shared_id: shared_id(event), person_id: person_id(event))
     mailed = HulasVendorMail.tell_vendor(ticket, company_id, mail_text(event))
     render json: overview(ticket.reload).merge(mailed: mailed)
   end
@@ -42,6 +42,12 @@ class HulasHandoverController < ApplicationController
 
   def company
     HulasVendor.companies.find_by(id: params[:company_id]) || raise(Exceptions::UnprocessableContent, __('Please choose a vendor.'))
+  end
+
+  def person_id(event)
+    return if event != 'sent' || params[:person_id].blank?
+
+    HulasVendor.people(company.id).find_by(id: params[:person_id])&.id || raise(Exceptions::UnprocessableContent, __('This person does not work for the vendor.'))
   end
 
   def text(event)
@@ -65,9 +71,10 @@ class HulasHandoverController < ApplicationController
     {
       step:      ticket.vendor_step.to_s,
       company:   Organization.find_by(id: ticket.vendor_org)&.name,
+      person:    HulasVendor.person(ticket, ticket.vendor_org)&.fullname,
       since:     turns.last&.created_at,
       returned:  events.count { |article| article.preferences['hulas_vendor']['event'] == 'returned' },
-      companies: HulasVendor.companies.map { |company| { value: company.id, label: company.name } },
+      companies: HulasVendor.companies.map { |company| { value: company.id, label: company.name, people: HulasVendor.people(company.id).map { |user| { value: user.id, label: user.fullname } } } },
     }
   end
 end

@@ -59,6 +59,7 @@ class HulasVendorTicketsController < ApplicationController
       number:     item.number,
       title:      item.title,
       step:       item.vendor_step,
+      person:     HulasVendor.person(item, current_user.organization_id)&.fullname,
       topic:      %w[help_topic sap_area].filter_map { |name| label(name, item.try(name)).presence }.join(', '),
       severity:   item.priority.name.sub(%r{\A\d+\s+}, '').capitalize,
       stuck:      item.try(:can_work) == 'no' && item.vendor_step != 'done',
