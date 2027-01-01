@@ -25,6 +25,11 @@ configMapGenerator:
       - addon/hulas_ticket_rules_controller.rb
       - addon/hulas_ticket_rules_controller_policy.rb
       - addon/hulas_vendor.rb
+      - addon/hulas_board.rb
+      - addon/hulas_board_controller.rb
+      - addon/hulas_board_controller_policy.rb
+      - addon/hulas_sprints_controller.rb
+      - addon/hulas_sprints_controller_policy.rb
       - addon/hulas_vendor_messages.rb
       - addon/hulas_handover_controller.rb
       - addon/hulas_handover_controller_policy.rb
@@ -43,6 +48,8 @@ configMapGenerator:
     files:
       - addon/web/hulas.js
       - addon/web/hulas.css
+      - addon/web/board.js
+      - addon/web/board.css
       - addon/web/solved.css
       - addon/web/help.css
       - addon/web/hulas-mark.png

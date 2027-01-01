@@ -710,6 +710,7 @@
       '</span>' +
       (agent ? chip(data.severity, data.severity.toLowerCase()) : '') +
       (data.stuck ? chip("Can't work", 'stuck') : '') +
+      (agent && ticket.blocked_reason ? chip('Blocked: ' + ticket.blocked_reason, 'stuck') : '') +
       '<span class="hd-owner"><span>Assigned to <b>' +
       esc(owner ? owner.displayName() : 'nobody yet') +
       '</b></span>' +
@@ -834,6 +835,41 @@
     return choices
   }
 
+  var VIEWS = [
+    { key: 'kanban', label: 'Kanban', target: '#board' },
+    { key: 'list', label: 'List', target: '#ticket/view' },
+    { key: 'sprints', label: 'Sprints', target: '#board/sprints' },
+    { key: 'standup', label: 'Stand-up', target: '#board/standup' },
+    { key: 'reports', label: 'Reports', target: '#board/reports' },
+  ]
+  var STYLE = 'hulas-ticket-view'
+
+  // The same switch stands above the list and the board. The last choice opens next time.
+  function viewSwitch(current) {
+    return $('<nav class="hd-segments hd-views" aria-label="Ticket views"></nav>')
+      .html(
+        VIEWS.map(function (view) {
+          var active = view.key === current
+          return (
+            '<a class="hd-segment' +
+            (active ? ' is-active" aria-current="page' : '') +
+            '" data-view="' +
+            view.key +
+            '" href="' +
+            view.target +
+            '">' +
+            view.label +
+            '</a>'
+          )
+        }).join(''),
+      )
+      .on('click', '[data-view]', function () {
+        var view = $(this).data('view')
+        if (view === 'list' || view === 'kanban')
+          App.LocalStorage.set(STYLE, view, App.Session.get('id'))
+      })
+  }
+
   function listTabs(view) {
     return (App.OverviewIndexCollection.get() || [])
       .map(function (item) {
@@ -855,6 +891,17 @@
 
   // One bar above the ticket lists: the lists as tabs, and filters for the tickets the list has loaded.
   function installListFilters() {
+    var Overview = App.TicketOverview.prototype
+    var { show } = Overview
+    Overview.show = function (params) {
+      var kanban = App.LocalStorage.get(STYLE, App.Session.get('id')) !== 'list'
+      if (!params.view && kanban && this.permissionCheck('ticket.agent')) {
+        this.navigate('#board', { hideCurrentLocationFromHistory: true })
+        return
+      }
+      return show.apply(this, arguments)
+    }
+
     var Table = App.TicketOverviewTable.prototype
     var { render, updateTable } = Table
     var Navbar = App.TicketOverviewNavbar.prototype
@@ -975,7 +1022,7 @@
         bar.find('[name=text]').val('').trigger('focus')
         apply(self)
       })
-      self.el.find('.page-header').first().after(bar)
+      self.el.find('.page-header').first().append(viewSwitch('list')).after(bar)
       self.el
         .find('.table-overview')
         .after('<p class="hd-none">No tickets match these filters.</p>')
@@ -2022,6 +2069,24 @@
     installVendorScreens()
     installVendorSettings()
     installSettingsMenu()
+    if (window.HulasBoard) {
+      window.HulasBoard({
+        App: App,
+        esc: esc,
+        chip: chip,
+        api: api,
+        notify: notify,
+        options: options,
+        plural: plural,
+        trim: trim,
+        age: age,
+        duration: duration,
+        isoDate: isoDate,
+        bucketLabel: bucketLabel,
+        handoverDialog: handoverDialog,
+        viewSwitch: viewSwitch,
+      })
+    }
 
     // Newest ticket first in the side list. Ticket ids grow with time; unsaved new tickets stay on top.
     var newest = function (link) {
@@ -2103,6 +2168,7 @@
       sap_area: true,
       can_work: true,
       vendor_step: true,
+      blocked_reason: true,
     })
     var renderMeta = Meta.render
     Meta.render = function (ticket) {

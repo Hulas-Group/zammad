@@ -10,7 +10,9 @@ module HulasAssets
     end
     css = url.call('hulas.css')
     js  = url.call('hulas.js')
-    css && js ? { '<head>' => %(<head><script src="#{js}" defer></script>), '</head>' => %(<link rel="icon" type="image/png" href="#{url.call('hulas-icon.png')}"><link rel="stylesheet" href="#{css}"></head>) } : nil
+    board = %(<script src="#{url.call('board.js')}" defer></script>) if url.call('board.js')
+    board_css = %(<link rel="stylesheet" href="#{url.call('board.css')}">) if url.call('board.css')
+    css && js ? { '<head>' => %(<head><script src="#{js}" defer></script>#{board}), '</head>' => %(<link rel="icon" type="image/png" href="#{url.call('hulas-icon.png')}"><link rel="stylesheet" href="#{css}">#{board_css}</head>) } : nil
   end
 
   extend ActiveSupport::Concern

@@ -18,3 +18,17 @@ Zammad::Application.routes.draw do
   get  '/hulas/solved/:token', to: 'hulas_solved#show'
   post '/hulas/solved/:token', to: 'hulas_solved#update'
 end
+
+Zammad::Application.routes.draw do
+  api = Rails.configuration.api_path
+  get  "#{api}/hulas/board", to: 'hulas_board#show'
+  put  "#{api}/hulas/board", to: 'hulas_board#limits'
+  get  "#{api}/hulas/board/reports", to: 'hulas_board#reports'
+  get  "#{api}/hulas/board/:id", to: 'hulas_board#preview'
+  put  "#{api}/hulas/board/:id", to: 'hulas_board#update'
+  post "#{api}/hulas/sprints", to: 'hulas_sprints#create'
+  put  "#{api}/hulas/sprints/:id", to: 'hulas_sprints#update'
+  delete "#{api}/hulas/sprints/:id", to: 'hulas_sprints#destroy'
+  post "#{api}/hulas/sprints/:id/start", to: 'hulas_sprints#start'
+  post "#{api}/hulas/sprints/:id/complete", to: 'hulas_sprints#complete'
+end

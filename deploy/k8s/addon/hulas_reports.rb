@@ -29,12 +29,13 @@ module HulasReports
     rules = {
       'Overdue'                     => ->(ticket) { late?(ticket) },
       "Can't work"                  => ->(ticket) { ticket.can_work == 'no' },
+      'Blocked'                     => ->(ticket) { ticket.try(:blocked_reason).present? },
       'Check the fix of the vendor' => ->(ticket) { ticket.try(:vendor_step) == 'fixed' },
       'With vendor'                 => ->(ticket) { ticket.try(:vendor_step) == 'sent' },
       'Waiting for staff'           => ->(ticket) { ticket.state.state_type.name.start_with?('pending') },
     }
     found = tickets.group_by { |ticket| rules.find { |_, rule| rule.call(ticket) }&.first || 'To do' }
-    ['Overdue', "Can't work", 'Check the fix of the vendor', 'To do', 'Waiting for staff', 'With vendor'].index_with { |title| found[title] || [] }
+    ['Overdue', "Can't work", 'Blocked', 'Check the fix of the vendor', 'To do', 'Waiting for staff', 'With vendor'].index_with { |title| found[title] || [] }
   end
 
   def weekly
@@ -52,8 +53,7 @@ module HulasReports
   end
 
   def last_week
-    today = Time.find_zone(Setting.get('timezone_default').presence || 'UTC').now.beginning_of_day
-    (today - 7.days)...today
+    HulasSprints.zone.now.beginning_of_day.then { |today| (today - 7.days)...today }
   end
 
   def compared(total, past)
@@ -64,12 +64,12 @@ module HulasReports
     table(['Right now', ''], [['Open', open.count], ['Not assigned', open.where(owner_id: 1).count], ['Overdue', open.to_a.count { |ticket| late?(ticket) }]])
   end
 
-  def working_day?
+  def working_day?(day = nil)
     calendar = Calendar.default
     return true if !calendar
 
-    today = Time.current.in_time_zone(calendar.timezone).to_date
-    calendar.business_hours_to_hash.key?(today.strftime('%a').downcase.to_sym) && calendar.public_holidays_to_array.exclude?(today)
+    day ||= Time.current.in_time_zone(calendar.timezone).to_date
+    calendar.business_hours_to_hash.key?(day.strftime('%a').downcase.to_sym) && calendar.public_holidays_to_array.exclude?(day)
   end
 
   def late?(ticket)
