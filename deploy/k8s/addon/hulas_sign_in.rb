@@ -1,48 +1,34 @@
 # Copyright (C) 2012-2027 Zammad Foundation, https://zammad-foundation.org/
 
-# Roles given in the Hulas portal. The helpdesk tells the portal which kinds of access it has, the portal decides
-# which roles have them, and the helpdesk asks at each sign-in what the person may do.
+# Roles given in the Hulas portal. The helpdesk sends the portal its own roles, under the names they have here, and
+# asks at each sign-in which of them the person has.
 # Roles that somebody ticked in Zammad itself stay as they are.
 module HulasSignIn
   PROVIDER = 'openid_connect'.freeze
   OPTIONS  = 'auth_openid_connect_credentials'.freeze
   # The IT team works for the whole group, so an admin of another company cannot hand out its roles.
   IT_COMPANY = 'hulas-group'.freeze
-  LABELS     = {
-    'tickets.ask'     => 'Ask IT for help and see their own tickets',
-    'tickets.work'    => 'IT staff: work on the tickets of everybody',
-    'sprints.plan'    => 'IT staff: plan sprints and set the limits of the board',
-    'settings.manage' => 'IT staff: change the settings of the helpdesk',
-  }.freeze
-  SUGGESTED = {
-    'User'         => %w[tickets.ask],
-    'Agent'        => %w[tickets.ask tickets.work],
-    'Scrum master' => %w[tickets.ask tickets.work sprints.plan],
-    'Admin'        => %w[tickets.ask tickets.work settings.manage],
-  }.freeze
-  ACCESS = {
-    'tickets.work'    => %w[Agent],
-    'sprints.plan'    => ['Agent', 'Scrum master'],
-    'settings.manage' => %w[Agent Admin],
-  }.freeze
-  # For a module with plain roles ("Role-based access" off in the portal).
-  ROLES = {
-    'agent'        => %w[Agent],
-    'scrum-master' => ['Agent', 'Scrum master'],
-    'admin'        => %w[Agent Admin],
-  }.freeze
+  PREFIX     = 'role.'.freeze
+  # These two only add rights to those of an agent.
+  WITH_AGENT = ['Admin', 'Scrum master'].freeze
   REMEMBER   = 'hulas_portal_roles'.freeze
+  MAX_ROLES  = 12
   TIMEOUTS   = { open_timeout: 3, read_timeout: 5, total_timeout: 8 }.freeze
 
   module_function
+
+  # "scrum-master" => the role "Scrum master"
+  def roles
+    Role.where(active: true).reorder(:id).index_by { |role| role.name.parameterize }.except('').first(MAX_ROLES).to_h
+  end
 
   def list(options = Setting.get(OPTIONS))
     {
       module:          options['identifier'].presence || 'helpdesk',
       title:           'IT Helpdesk',
       description:     'Ask IT for help and follow your requests.',
-      access:          LABELS.map { |key, label| { key:, label: } },
-      suggested_roles: SUGGESTED,
+      access:          roles.map { |key, role| { key: PREFIX + key, label: (role.note.presence || role.name).squish.truncate(100) } },
+      suggested_roles: roles.to_h { |key, role| [role.name, [PREFIX + key]] },
     }
   end
 
@@ -75,33 +61,37 @@ module HulasSignIn
     return before & names if answer.nil?
 
     access = Array(answer['companies']).find { |company| company['id'] == IT_COMPANY }&.dig('access')
-    access.present? ? access.flat_map { |key| ACCESS.fetch(key, []) }.uniq : names
+    access.present? ? zammad_names(access.map { |key| key.delete_prefix(PREFIX) }) : names
   end
 
+  # For a module with plain roles ("Role-based access" off in the portal).
   def named(entitlements)
-    mod = list[:module]
-    Array(entitlements).flat_map do |entitlement|
-      company, name, role = entitlement.to_s.split(':', 3)
-      company == IT_COMPANY && name == mod ? ROLES.fetch(role, []) : []
-    end.uniq
+    start = "#{IT_COMPANY}:#{list[:module]}:"
+    zammad_names(Array(entitlements).map(&:to_s).select { |name| name.start_with?(start) }.map { |name| name.delete_prefix(start) })
   end
 
-  # Takes away only what the portal gave before.
+  def zammad_names(keys)
+    found = roles.values_at(*keys).compact.map(&:name)
+    found.intersect?(WITH_AGENT) ? found | ['Agent'] : found
+  end
+
+  # Takes away only what the portal gave before. Somebody of IT is never a vendor, and a vendor is not staff.
   def names(current, before, now)
     kept = (current - before) | now
-    kept -= ['Customer'] if (now - current).include?('Agent')
+    kept -= ['Vendor'] if kept.include?('Agent')
+    kept -= ['Customer'] if (now - current).intersect?(%w[Agent Vendor])
     kept.empty? ? ['Customer'] : kept
   end
 
   def sync(user, uid, entitlements)
     current = user.roles.pluck(:name)
-    return if current.include?('Vendor')
+    before  = Array(user.preferences[REMEMBER])
+    return if current.include?('Vendor') && before.exclude?('Vendor')
 
-    before = Array(user.preferences[REMEMBER])
     now    = given(uid, entitlements, before)
     wanted = names(current, before, now)
     # A role that the person already had in Zammad was not given by the portal.
-    from_portal = now - (current - before)
+    from_portal = (now & wanted) - (current - before)
     return if wanted.sort == current.sort && from_portal.sort == before.sort
 
     save(user, wanted, from_portal)
@@ -157,5 +147,6 @@ end
 Rails.application.config.to_prepare do
   Authorization.singleton_class.prepend(HulasSignIn::Roles)
   Setting.after_commit(on: :update) { HulasSignIn.publish(state_current['value']) if name == HulasSignIn::OPTIONS }
+  Role.after_commit { HulasSignIn.publish(Setting.get(HulasSignIn::OPTIONS)) if Setting.get('auth_openid_connect') }
   OmniAuth::Strategies::OidcDatabase.singleton_class.prepend(HulasSignIn::Secret)
 end

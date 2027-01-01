@@ -149,3 +149,5 @@ schema.graphql
 
 # Playwright MCP output (snapshots, screenshots, console logs)
 /.playwright-mcp/
+
+guides/
