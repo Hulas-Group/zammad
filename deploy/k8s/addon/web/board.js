@@ -34,9 +34,12 @@
   }
   var STORE = 'hulas-board-filters'
   var EMAILS = {
-    pending: 'Staff get an email that we need something from them. Have you already asked them?',
+    pending:
+      'Staff get your question by email and can answer that email. Leave it empty if you have already asked them.',
     closed: 'Staff get an email that asks if the problem is solved.',
   }
+  var QUESTION =
+    '<label class="hd-field"><span>What do you need from them?</span><textarea class="form-control" name="question" rows="5" maxlength="5000" placeholder="For example: please send a screenshot of the whole window."></textarea></label>'
   // A ticket that stays in one of these columns for so many days needs a look.
   var OLD = { new: 1, open: 3, pending: 5, vendor: 5 }
 
@@ -795,15 +798,36 @@
           move()
           return
         }
-        dialog(
-          to === 'closed' ? 'Solved?' : 'Wait for staff?',
-          'Move',
-          '<p>' + EMAILS[to] + '</p>',
-          function (values, close) {
-            close()
-            move()
-          },
-        )
+        if (to === 'pending') {
+          dialog(
+            'Ask ' + card.customer,
+            'Ask and move',
+            QUESTION + '<p class="hd-hint">' + EMAILS.pending + '</p>',
+            function (values, close, failed) {
+              var data = { from: card.column, column: to, question: values.question }
+              var moved = function () {
+                close()
+                card.column = to
+                card.since = new Date().toISOString()
+                self.show(self.data)
+              }
+              self.save(card, data, moved, failed)
+            },
+            function (el) {
+              var button = el.find('.js-submit')
+              var label = function () {
+                button.text(el.find('textarea').val().trim() ? 'Ask and move' : 'Move only')
+              }
+              el.find('textarea').on('input', label)
+              label()
+            },
+          )
+          return
+        }
+        dialog('Solved?', 'Move', '<p>' + EMAILS[to] + '</p>', function (values, close) {
+          close()
+          move()
+        })
       }
 
       sendToVendor(card) {
@@ -842,7 +866,9 @@
             ? '<p class="hd-hint">A vendor works on this. Open the ticket to take it back or to check the fix.</p>'
             : '<label class="hd-field"><span>Move to</span><select class="form-control" name="column">' +
               kit.options(columns, card.column, '').replace(/^<option.*?<\/option>/, '') +
-              '</select></label><p class="hd-hint js-email" hidden></p>') +
+              '</select></label><div class="js-question" hidden>' +
+              QUESTION +
+              '</div><p class="hd-hint js-email" hidden></p>') +
             field('Person', select('owner_id', this.data.agents, card.owner_id, 'Nobody yet')) +
             field('Size', select('size', SIZES, card.size, 'Not set')) +
             (this.data.sprints.length
@@ -865,6 +891,7 @@
             if (values.column && values.column !== card.column) {
               changed.column = values.column
               changed.from = card.column
+              if (values.column === 'pending') changed.question = values.question
             }
             if (_.isEmpty(changed)) close()
             else self.save(card, changed, close, failed)
@@ -872,6 +899,7 @@
           function (el) {
             el.find('[name=column]').on('change', function () {
               var text = this.value === card.column ? '' : EMAILS[this.value]
+              el.find('.js-question').prop('hidden', !text || this.value !== 'pending')
               el.find('.js-email')
                 .text(text || '')
                 .prop('hidden', !text)

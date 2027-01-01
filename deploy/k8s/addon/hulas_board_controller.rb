@@ -40,6 +40,7 @@ class HulasBoardController < ApplicationController
     ticket.with_lock do
       HulasBoard.move(ticket, params[:from].to_s, params[:column].to_s, current_user) if params[:column].present?
       change(ticket)
+      HulasBoard.ask(ticket, question, current_user) if question && ticket.state_id_changed? && HulasBoard.column(ticket) == 'pending'
       ticket.save!
     end
     plan(ticket) if params.key?(:sprint)
@@ -68,6 +69,10 @@ class HulasBoardController < ApplicationController
   end
 
   private
+
+  def question
+    params[:question].to_s.strip.first(5000).presence
+  end
 
   def check_setup
     raise Exceptions::UnprocessableContent, __('The setup for the board has not run yet.') if !HulasBoard.ready?
