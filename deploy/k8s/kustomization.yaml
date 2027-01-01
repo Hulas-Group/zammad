@@ -47,14 +47,19 @@ configMapGenerator:
       - addon/hulas_notices.rb
       - addon/hulas_notices_controller.rb
       - addon/hulas_notices_controller_policy.rb
+  # Three parts, because kubectl cannot apply one that is larger than 256 KB.
   - name: zammad-addon-web
     files:
       - addon/web/hulas.js
       - addon/web/hulas.css
+  - name: zammad-addon-pages
+    files:
       - addon/web/board.js
       - addon/web/board.css
       - addon/web/solved.css
       - addon/web/help.css
+  - name: zammad-addon-images
+    files:
       - addon/web/hulas-mark.png
       - addon/web/hulas-icon.png
       - addon/web/hulas-logo.png

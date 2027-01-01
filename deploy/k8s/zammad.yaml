@@ -139,7 +139,12 @@ spec:
         - { name: backups, persistentVolumeClaim: { claimName: backups } }
         - { name: setup, configMap: { name: zammad-setup } }
         - { name: addon, configMap: { name: zammad-addon } }
-        - { name: addon-web, configMap: { name: zammad-addon-web } }
+        - name: addon-web
+          projected:
+            sources:
+              - configMap: { name: zammad-addon-web }
+              - configMap: { name: zammad-addon-pages }
+              - configMap: { name: zammad-addon-images }
 ---
 # Fetches and sends emails, and runs reminders. Two of these would do that work twice, so the old one stops first.
 apiVersion: apps/v1
