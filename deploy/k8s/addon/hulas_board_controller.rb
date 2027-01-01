@@ -27,6 +27,7 @@ class HulasBoardController < ApplicationController
 
     render json: card(ticket).merge(
       since: HulasBoard.since([ticket])[ticket.id], email: ticket.customer.email, phone: ticket.customer.phone.presence || ticket.customer.mobile,
+      anydesk: ticket.customer.try(:anydesk_id).to_s,
       steps: Checklist::Item.where(checklist_id: ticket.checklist_id || 0).map { |item| { text: item.text, done: item.checked } },
       **messages(ticket)
     )

@@ -284,6 +284,7 @@
           return fact[1] ? '<dt>' + fact[0] + '</dt><dd>' + esc(fact[1]) + '</dd>' : ''
         })
         .join('') +
+      (card.messages ? '<dt>AnyDesk</dt><dd>' + kit.anydesk(card.anydesk, card.id) + '</dd>' : '') +
       '</dl>' +
       (card.steps && card.steps.length
         ? '<h3>Checklist</h3><ul class="bd-steps">' +

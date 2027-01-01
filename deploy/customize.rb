@@ -103,6 +103,14 @@ field('work_size', 'Size', 36, { 's' => 'Small', 'm' => 'Medium', 'l' => 'Large'
     active: true, screens: {}, position: position, created_by_id: 1, updated_by_id: 1, to_create: Ticket.column_names.exclude?(name), to_migrate: false, to_delete: false
   )
 end
+if !ObjectManager::Attribute.get(object: 'User', name: 'anydesk_id')
+  ObjectManager::Attribute.add(
+    force: true, object: 'User', name: 'anydesk_id', display: 'AnyDesk ID', data_type: 'input',
+    data_option: { type: 'text', default: '', null: true, maxlength: 121, item_class: 'formGroup--halfSize', permission: ['ticket.agent', 'admin.user'] },
+    active: true, screens: { 'edit' => { '-all-' => { 'null' => true } }, 'create' => { '-all-' => { 'null' => true } }, 'view' => { 'ticket.agent' => { 'shown' => true } } },
+    position: 650, created_by_id: 1, updated_by_id: 1, to_create: User.column_names.exclude?('anydesk_id'), to_migrate: false, to_delete: false
+  )
+end
 # Staff must not get these fields at all, not even hidden ones.
 once('Fields for IT only') do
   %w[vendor_step vendor_org work_size sprint_number blocked_reason].each do |name|
