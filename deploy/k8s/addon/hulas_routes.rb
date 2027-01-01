@@ -21,6 +21,7 @@ end
 
 Zammad::Application.routes.draw do
   api = Rails.configuration.api_path
+  put  "#{api}/hulas/anydesk", to: 'hulas_anydesk#update'
   get  "#{api}/hulas/notices", to: 'hulas_notices#index'
   put  "#{api}/hulas/notices", to: 'hulas_notices#update'
   get  "#{api}/hulas/board", to: 'hulas_board#show'

@@ -2219,3 +2219,27 @@ button.hd-bar:hover,
     }
   }
 }
+
+/* AnyDesk */
+
+.hd-anydesk {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  align-items: center;
+}
+
+.hd-anydesk .btn {
+  padding: 4px 12px;
+}
+
+.hd-anydesk button {
+  padding: 0;
+  border: 0;
+  color: var(--hd-accent-text);
+  background: none;
+}
+
+.hd-anydesk-field {
+  margin: 4px 0 0;
+}

@@ -683,6 +683,140 @@
     }
   }
 
+  function notify(type, text) {
+    App.Event.trigger('notify', { type: type, msg: App.Utils.htmlEscape(text) })
+  }
+
+  function api(type, path, data, done, failed) {
+    App.Ajax.request({
+      id: 'hulas-' + type + path,
+      type: type,
+      url: App.Config.get('api_path') + '/hulas/' + path,
+      data: data && JSON.stringify(data),
+      processData: true,
+      success: done,
+      error: function (xhr) {
+        if (xhr.statusText === 'abort') return
+        var answer = xhr.responseJSON || {}
+        var text = answer.error_human || answer.error || 'This did not work. Please try again.'
+        if (failed) failed(text, xhr.status)
+        else notify('error', text)
+      },
+    })
+  }
+
+  var ANYDESK = /^(\d{9,10}|[\w.-]{1,60}@[\w.-]{1,60})$/
+  var ANYDESK_HELP =
+    'Open AnyDesk on your computer and copy the number under "Your address". You enter it only once. IT still cannot connect before you press Accept.'
+
+  function anydeskId(text) {
+    return String(text || '').replace(/\s/g, '')
+  }
+
+  // IT connects with a click, because AnyDesk opens links of its own. Without a ticket, it is the person's own ID.
+  function anydesk(id, ticketId) {
+    var known = ANYDESK.test(id || '')
+    var shown = /^\d+$/.test(id) ? id.replace(/\B(?=(\d{3})+$)/g, ' ') : id
+    return (
+      '<span class="hd-anydesk">' +
+      (known && ticketId
+        ? '<a class="btn btn--primary" href="anydesk:' + esc(id) + '">Connect</a>'
+        : '') +
+      (known ? '<span>' + esc(shown) + '</span>' : '') +
+      '<button type="button" data-anydesk="' +
+      esc(known ? id : '') +
+      '" data-ticket="' +
+      esc(ticketId || '') +
+      '">' +
+      (known ? 'Edit' : 'Add ID') +
+      '</button></span>'
+    )
+  }
+
+  function saveAnydesk(id, ticketId, done, failed) {
+    api('PUT', 'anydesk', { anydesk_id: id, ticket_id: ticketId || undefined }, done, failed)
+  }
+
+  function installAnydesk() {
+    $(document).on('click', '[data-anydesk]', function () {
+      var place = $(this).closest('.hd-anydesk')
+      var ticketId = $(this).data('ticket')
+      var old = String($(this).attr('data-anydesk'))
+      class AnydeskDialog extends App.ControllerModal {
+        content() {
+          return (
+            '<div class="hd-dialog"><label class="hd-field"><span>AnyDesk ID</span><input class="form-control" name="anydesk" maxlength="121" autocomplete="off" value="' +
+            esc(old) +
+            '"></label><p class="hd-hint">' +
+            (ticketId
+              ? 'It is saved for this person and shown on all their tickets. Leave it empty to remove it.'
+              : ANYDESK_HELP) +
+            '</p><p class="hd-error" role="alert"></p></div>'
+          )
+        }
+
+        onSubmit(e) {
+          var self = this
+          e.preventDefault()
+          saveAnydesk(
+            this.el.find('[name=anydesk]').val(),
+            ticketId,
+            function (answer) {
+              place.replaceWith(anydesk(answer.anydesk_id, ticketId))
+              self.close()
+            },
+            function (text) {
+              self.el.find('.hd-error').text(text)
+            },
+          )
+        }
+      }
+      AnydeskDialog.prototype.head = 'AnyDesk ID'
+      AnydeskDialog.prototype.buttonSubmit = 'Save'
+      AnydeskDialog.prototype.buttonClass = 'btn--primary'
+      AnydeskDialog.prototype.buttonCancel = 'Cancel'
+      return new AnydeskDialog({})
+    })
+
+    // Staff enter it with a new ticket. After that, the form already knows it.
+    var Form = App.Config.get('customer_ticket_new', 'Routes')
+    if (!Form) return
+    var { render, submit } = Form.prototype
+    Form.prototype.render = function () {
+      var result = render.apply(this, arguments)
+      var user = App.User.current()
+      if (user) {
+        this.$('.formset-inset').append(
+          '<div class="form-group hd-anydesk-field"><label for="hd-anydesk-id">AnyDesk ID (if you have one)</label><input id="hd-anydesk-id" class="form-control" maxlength="121" autocomplete="off" aria-describedby="hd-anydesk-help" value="' +
+            esc(user.anydesk_id) +
+            '"><p class="hd-hint" id="hd-anydesk-help">' +
+            ANYDESK_HELP +
+            '</p><p class="hd-error" role="alert"></p></div>',
+        )
+      }
+      return result
+    }
+    Form.prototype.submit = function (e) {
+      var field = this.$('#hd-anydesk-id')
+      var user = App.User.current()
+      var id = anydeskId(field.val())
+      if (id && !ANYDESK.test(id)) {
+        e.preventDefault()
+        this.$('.hd-anydesk-field .hd-error').text(
+          'An AnyDesk ID has 9 or 10 digits. Please check it, or leave it empty.',
+        )
+        field.trigger('focus')
+        return undefined
+      }
+      if (field.length && id !== String(user.anydesk_id || '')) {
+        saveAnydesk(id, null, function (answer) {
+          user.anydesk_id = answer.anydesk_id
+        })
+      }
+      return submit.apply(this, arguments)
+    }
+  }
+
   function summary(ticket) {
     var data = facts(ticket)
     var agent = ticket.currentView() !== 'customer'
@@ -695,6 +829,7 @@
       ['Requested by', customer && customer.displayName()],
       ['Email', customer && customer.email],
       ['Phone', customer && (customer.phone || customer.mobile)],
+      ['AnyDesk', customer && anydesk(customer.anydesk_id, agent && ticket.id), true],
       ['Help topic', optionLabel('help_topic', ticket.help_topic)],
       ['Part of SAP', optionLabel('sap_area', ticket.sap_area)],
       ['Can still work', optionLabel('can_work', ticket.can_work)],
@@ -702,7 +837,7 @@
       ['Last change', App.i18n.translateTimestamp(ticket.updated_at)],
       ['Came in by', source && (sources[source.name] || source.name)],
     ]
-    if (!agent) rows = rows.slice(3, 8)
+    if (!agent) rows = rows.slice(3, 9)
 
     return (
       '<section class="hd-summary" aria-label="Ticket details"><div class="hd-summary-top"><span class="hd-summary-number">#' +
@@ -731,7 +866,8 @@
       '</ol><dl class="hd-details">' +
       rows
         .map(function (row) {
-          return '<div><dt>' + row[0] + '</dt><dd>' + esc(row[1] || '–') + '</dd></div>'
+          var value = row[2] ? row[1] : esc(row[1] || '–')
+          return '<div><dt>' + row[0] + '</dt><dd>' + value + '</dd></div>'
         })
         .join('') +
       '</dl></section>'
@@ -1121,28 +1257,6 @@
     returned: 'Not fixed yet',
     accepted: 'Fix works',
     recalled: 'Taken back',
-  }
-
-  function notify(type, text) {
-    App.Event.trigger('notify', { type: type, msg: App.Utils.htmlEscape(text) })
-  }
-
-  function api(type, path, data, done, failed) {
-    App.Ajax.request({
-      id: 'hulas-' + type + path,
-      type: type,
-      url: App.Config.get('api_path') + '/hulas/' + path,
-      data: data && JSON.stringify(data),
-      processData: true,
-      success: done,
-      error: function (xhr) {
-        if (xhr.statusText === 'abort') return
-        var answer = xhr.responseJSON || {}
-        var text = answer.error_human || answer.error || 'This did not work. Please try again.'
-        if (failed) failed(text, xhr.status)
-        else notify('error', text)
-      },
-    })
   }
 
   function readFiles(input) {
@@ -2314,6 +2428,7 @@
     App.Dashboard.prototype.mayBeClues = function () {}
 
     installNotices()
+    installAnydesk()
     var Navigation = App.Config.get('aaa_navigation', 'Plugins')
     if (Navigation) {
       var { renderMenu } = Navigation.prototype
@@ -2401,6 +2516,7 @@
         isoDate: isoDate,
         bucketLabel: bucketLabel,
         handoverDialog: handoverDialog,
+        anydesk: anydesk,
         viewSwitch: viewSwitch,
       })
     }

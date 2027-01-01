@@ -101,6 +101,11 @@ tickets, and vendors see tickets sent to them. A new one plays a sound and appea
 the browser while Zammad is in the background. For that, each person presses "Turn on notifications" under the bell
 once, and keeps Zammad open in a tab.
 
+**AnyDesk:** staff enter their AnyDesk ID once, in the form for a new ticket or on one of their tickets. IT can also add
+it on a ticket, or under System settings > Users. Each ticket of that person then has a "Connect" button, which opens
+AnyDesk on the computer of the IT person. Both need AnyDesk, and the person still presses Accept. Never store AnyDesk
+passwords here. AnyDesk's free version is for personal use only, so check your licence.
+
 **Ticket views:** Ticket Overviews opens as a Kanban board or as a list. The switch is at the top right, and Zammad
 remembers the last choice. On the board, a column is a ticket status, so moving a card changes the ticket, and staff
 get the usual emails. Drag a card, or press "Change" on it. There you also set the size, the sprint and why a
@@ -134,6 +139,7 @@ The parts:
   `hulas_vendors_controller.rb`: the work with outside vendors.
 - `deploy/k8s/addon/hulas_board.rb`, `hulas_board_controller.rb`, `hulas_sprints_controller.rb`, `web/board.js` and
   `web/board.css`: the board and the sprints.
+- `deploy/k8s/addon/hulas_anydesk.rb` and `hulas_anydesk_controller.rb`: the AnyDesk ID of each person.
 - `deploy/k8s/addon/hulas_notices.rb` and `hulas_notices_controller.rb`: notifications in the browser.
 - `deploy/k8s/addon/hulas_mail.rb`, `hulas_reports.rb` and `hulas_solved_controller.rb`: emails, reports
   and the "Was this solved?" page.
