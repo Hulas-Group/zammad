@@ -19,6 +19,6 @@ data:
   MEMCACHE_SERVERS: memcached:11211
   # Search uses the database instead, which saves more than 1 GB of memory.
   ELASTICSEARCH_ENABLED: "false"
-  # All Zammad processes share one pod.
+  # The web server, Rails and the live updates share one pod.
   ZAMMAD_RAILSSERVER_HOST: 127.0.0.1
   ZAMMAD_WEBSOCKET_HOST: 127.0.0.1

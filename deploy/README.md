@@ -60,10 +60,10 @@ Decide what should happen to mail already in the mailbox before you connect it.
 
 ## Copy both IT people on every ticket
 
-Under Admin > Users, add each person with the role Agent. The role gives Full access to IT Support, so
-leave the group table empty. `deploy/customize.rb` gives Krishna and Utshav this role if their accounts exist.
-The assigned person gets a mail for a new ticket, an answer, a reminder and an overdue ticket. For mails about replies on other people's
-tickets too, each person changes their own notification settings in their profile.
+Under Admin > Users, add each person with the role Agent. The role gives Full access to IT Support, so leave
+the group table empty. `deploy/customize.rb` gives Krishna and Utshav this role if their accounts exist. The
+assigned person gets a mail for a new ticket, an answer, a reminder and an overdue ticket. For mails about
+replies on other people's tickets too, each person changes their own notification settings in their profile.
 
 ## Emails, reminders and reports
 
@@ -113,9 +113,10 @@ again. Zammad then shows its normal screens.
 | Task | Command |
 | --- | --- |
 | Status | `kubectl -n helpdesk get pods` |
-| Logs | `kubectl -n helpdesk logs deploy/zammad -c rails --tail 100` |
-| Restart | `kubectl -n helpdesk rollout restart deploy/zammad` |
-| Stop / start | `kubectl -n helpdesk scale deploy/zammad --replicas=0` / `--replicas=1` |
+| Logs of the website | `kubectl -n helpdesk logs deploy/zammad -c rails --tail 100` |
+| Logs of emails and reminders | `kubectl -n helpdesk logs deploy/worker --tail 100` |
+| Restart | `kubectl -n helpdesk rollout restart deploy/zammad deploy/worker` |
+| Stop / start | `kubectl -n helpdesk scale deploy/zammad deploy/worker --replicas=0` / `--replicas=1` |
 | Backup now | `kubectl -n helpdesk create job --from=cronjob/backup backup-$(date +%s)` |
 
 Never delete the `helpdesk` namespace or its volume claims: that deletes the tickets and the backups.
@@ -137,14 +138,14 @@ To restore, choose one backup by the date and time its two files start with. **T
 current tickets.** In the same terminal as above:
 
 ```sh
-kubectl -n helpdesk scale deploy/zammad --replicas=0
-kubectl -n helpdesk wait --for=delete pod -l app=zammad --timeout=120s
+kubectl -n helpdesk scale deploy/zammad deploy/worker --replicas=0
+kubectl -n helpdesk wait --for=delete pod -l 'app in (zammad, worker)' --timeout=120s
 mkdir "$DIR/restore"
 cp "$DIR"/<date and time>_zammad_* "$DIR/restore/"
 kubectl -n helpdesk create job --from=cronjob/backup restore
 kubectl -n helpdesk wait --for=condition=complete job/restore --timeout=30m
 kubectl -n helpdesk delete job restore
-kubectl -n helpdesk scale deploy/zammad --replicas=1
+kubectl -n helpdesk scale deploy/zammad deploy/worker --replicas=1
 ```
 
 If the restore job fails, read `kubectl -n helpdesk logs job/restore` before starting Zammad.

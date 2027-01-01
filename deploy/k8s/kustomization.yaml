@@ -28,6 +28,7 @@ configMapGenerator:
       - addon/hulas_mail.rb
       - addon/hulas_reports.rb
       - addon/hulas_solved_controller.rb
+      - addon/hulas_websocket.rb
   - name: zammad-addon-web
     files:
       - addon/web/hulas.js

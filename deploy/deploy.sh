@@ -36,22 +36,60 @@ backup() {
   k wait --for=condition=complete "job/$job" --timeout=30m || fail "No backup, so nothing was changed. See: kubectl -n helpdesk logs job/$job"
 }
 
+# Waits until the new pod serves visitors and the old one is gone.
 rollout() {
-  k rollout status deploy/zammad --timeout=15m
+  k rollout status deploy/zammad --timeout=15m || return 1
+  for _ in $(seq 1 60); do
+    [ -n "$(k get pods -l app=zammad -o jsonpath='{.items[*].metadata.deletionTimestamp}')" ] || return 0
+    sleep 2
+  done
+  return 1
+}
+
+# A new Zammad version changes the database, and the old version cannot work with that.
+# So this is the one case where the site stops. The download happens before.
+stop_for_update() {
+  local new=$1
+  say "New Zammad version: downloading $new"
+  k delete pod download --ignore-not-found
+  k run download --image="$new" --restart=Never --command -- true
+  k wait --for=jsonpath='{.status.phase}'=Succeeded pod/download --timeout=15m || fail "The download failed, so nothing was changed."
+  k delete pod download
+
+  say "Stopping Zammad for the update"
+  k scale deploy/zammad --replicas=0
+  if k get deploy worker > /dev/null 2>&1; then k scale deploy/worker --replicas=0; fi
+  k wait --for=delete pod -l 'app in (zammad, worker)' --timeout=3m
+}
+
+# Starts what an update stopped.
+start() {
+  if [ "$(k get deploy "$1" -o jsonpath='{.spec.replicas}')" = 0 ]; then k scale "deploy/$1" --replicas=1; fi
 }
 
 apply() {
-  local before=$1
+  local before=$1 new
+  new=$(kubectl kustomize deploy/k8s | awk '$1 == "image:" && $2 ~ /zammad/ && !v { v = $2 } END { print v }')
+  [ -n "$new" ] || fail "No Zammad version found in deploy/k8s."
+  if [ -n "$before" ] && [ "$before" != "$new" ]; then stop_for_update "$new"; fi
+
   say "Applying"
-  kubectl apply -k deploy/k8s
-  if rollout; then return; fi
+  # The website first: before the worker had its own pod, the website's old pod did that work too.
+  kubectl apply -k deploy/k8s -l 'part!=worker'
+  start zammad
+  if rollout; then
+    kubectl apply -k deploy/k8s -l part=worker
+    start worker
+    k rollout status deploy/worker --timeout=10m || fail "The site works, but emails do not. See: kubectl -n helpdesk logs deploy/worker"
+    return
+  fi
 
   k get pods
   # Going back to an older Zammad version could break a database that was already upgraded.
   if [ -n "$before" ] && [ "$before" = "$(image)" ]; then
     k rollout undo deploy/zammad
     rollout || true
-    fail "Zammad did not start, so the previous setup was put back."
+    fail "The new setup did not start. The previous one is still running."
   fi
   fail "Zammad did not start. See: kubectl -n helpdesk logs deploy/zammad --all-containers --tail 50"
 }
@@ -65,8 +103,11 @@ customize() {
   say "Setting up the form, lists and buttons"
   k exec -i deploy/zammad -c rails -- bundle exec rails r - < "$SETUP" || fail "The setup stopped with an error."
   k annotate deploy zammad "hulas-setup=$hash" --overwrite
-  k rollout restart deploy/zammad
-  rollout
+  k rollout restart deploy/zammad deploy/worker
+  rollout || fail "Zammad did not restart. The previous pod is still running."
+  k rollout status deploy/worker --timeout=10m
+  # Asks people who have Zammad open to load the new form.
+  k exec deploy/zammad -c rails -- bundle exec rails r 'AppVersion.trigger_browser_reload(AppVersion::MSG_CONFIG_CHANGED)'
 }
 
 check() {

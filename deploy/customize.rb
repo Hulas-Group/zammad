@@ -14,7 +14,7 @@ customer.update!(note: 'Hulas staff: ask for help and see only their own tickets
 agent.permission_grant('knowledge_base.editor') if !agent.with_permission?('knowledge_base.editor')
 agent.group_names_access_map = agent.group_names_access_map.merge(group.name => 'full')
 
-domain  = 'hulasgroup.com'
+domain = 'hulasgroup.com'
 # Staff must not see each other's tickets. Newer Zammad versions renamed this setting.
 private_tickets = Organization.column_names.include?('shared') ? { shared: false } : { sharing_mode: 'none' }
 company = Organization.find_or_initialize_by(name: 'Hulas Group')
@@ -22,7 +22,7 @@ company.update!(domain: domain, domain_assignment: true, active: true, **private
                 note: 'Everyone with a Hulas email address.', created_by_id: 1, updated_by_id: 1)
 User.where(organization_id: nil).where('LOWER(email) LIKE ?', "%@#{domain}").find_each { |user| user.update!(organization: company) }
 
-it_staff = %w[krishna utshav].index_with { |name| User.where(active: true).order(:id).find_by('LOWER(login) LIKE ?', "#{name}.%@#{domain}") }
+it_staff = %w[krishna utshav].index_with { |name| User.where(active: true).reorder(:id).find_by('LOWER(login) LIKE ?', "#{name}.%@#{domain}") }
 it_staff.each do |name, user|
   if user
     user.update!(roles: (user.roles.to_a - [customer]) | [agent])
@@ -59,7 +59,8 @@ field('can_work', 'Can you still work?', 32, {
         'yes' => 'Yes', 'partly' => 'Partly', 'no' => "No, I'm stuck"
       }, screens.call(ask, offer))
 field('staff_answer', 'Was this solved?', 33, { 'yes' => 'Yes', 'no' => 'No' }, screens.call(hidden, hidden))
-ObjectManager::Attribute.migration_execute
+# Without a message, because that makes all Zammad processes stop at once. deploy.sh restarts them instead.
+ObjectManager::Attribute.migration_execute(false)
 
 def save(model, name, attributes)
   model.find_or_initialize_by(name: name).update!(created_by_id: 1, updated_by_id: 1, active: true, **attributes)
@@ -122,6 +123,8 @@ word = ->(words) { "(^|[^a-zA-Z])(#{words})([^a-zA-Z]|$)" }
 end
 
 # Emails to staff. The add-on sends them as replies in the conversation the person started.
+# Zammad fills in these placeholders when it sends the email.
+# rubocop:disable Lint/InterpolationCheck
 ticket_link = '#{config.http_type}://#{config.fqdn}/#ticket/zoom/#{ticket.id}'
 email = lambda do |status, text, to: 'ticket_customer'|
   { 'notification.email' => {
@@ -163,6 +166,8 @@ quiet = [{ name: 'article.action', operator: 'is not', value: 'create' }]
          perform:   email.call(status, text),
        })
 end
+# rubocop:enable Lint/InterpolationCheck
+
 # Every 3 days while we wait, until the person has been silent for 2 weeks.
 save(Trigger, 'Hulas: remind staff who did not answer', {
        activator: 'time', execution_condition_mode: 'selective',
@@ -231,21 +236,21 @@ if KnowledgeBase.none?
   language = base.kb_locales.first
   {
     'SAP B1: sign in'              => {
-      'I cannot sign in to SAP'                       => ['Check that the right company is selected.', 'Check that Caps Lock is off, then type your user name and password again.', 'After several wrong passwords SAP locks the user. Only IT can unlock it, so send us a ticket with your SAP user name.'],
-      'SAP says there is no free licence'             => ['Close SAP on every other computer where you are signed in.', 'Wait two minutes and sign in again.', 'If the message stays, send us a ticket with a screenshot of it.'],
+      'I cannot sign in to SAP'           => ['Check that the right company is selected.', 'Check that Caps Lock is off, then type your user name and password again.', 'After several wrong passwords SAP locks the user. Only IT can unlock it, so send us a ticket with your SAP user name.'],
+      'SAP says there is no free licence' => ['Close SAP on every other computer where you are signed in.', 'Wait two minutes and sign in again.', 'If the message stays, send us a ticket with a screenshot of it.'],
     },
     'SAP B1: documents'            => {
-      'I cannot add a document'                       => ['Read the message in the bar at the very bottom of the SAP window. It says what is missing.', 'Correct that field and choose Add again.', 'If the message is not clear, send us a screenshot of the whole window with the message visible.'],
-      'Date deviates from permissible range'          => ['Check the posting date of the document. It is often a wrong month or year.', 'If the date is right, the period is closed. Ask the accounts department to open it.'],
-      'Quantity falls into negative inventory'        => ['Check the warehouse in the document row.', 'Check how many are in stock in that warehouse.', 'If goods have arrived but are not in SAP yet, the goods receipt must be added first.'],
+      'I cannot add a document'                        => ['Read the message in the bar at the very bottom of the SAP window. It says what is missing.', 'Correct that field and choose Add again.', 'If the message is not clear, send us a screenshot of the whole window with the message visible.'],
+      'Date deviates from permissible range'           => ['Check the posting date of the document. It is often a wrong month or year.', 'If the date is right, the period is closed. Ask the accounts department to open it.'],
+      'Quantity falls into negative inventory'         => ['Check the warehouse in the document row.', 'Check how many are in stock in that warehouse.', 'If goods have arrived but are not in SAP yet, the goods receipt must be added first.'],
       'Another user changed the document (ODBC -2039)' => ['Copy what you typed, then close the document without saving.', 'Open it again and enter your change once more.', 'If it happens every time, send us the document type and number.'],
     },
     'SAP B1: slow or not printing' => {
-      'SAP is slow or frozen'                         => ['Wait two minutes. Large reports can take that long.', 'Ask a colleague whether SAP is slow for them too, and tell us in the ticket.', 'If only yours is slow, close SAP, restart the computer and try again.'],
-      'SAP does not print'                            => ['Print a page from another program, for example Word. If that fails too, the printer is the problem and not SAP.', 'In SAP, open the print preview. If it looks right, check which printer is chosen.', 'Send us a ticket with the name of the printer and the document number.'],
+      'SAP is slow or frozen' => ['Wait two minutes. Large reports can take that long.', 'Ask a colleague whether SAP is slow for them too, and tell us in the ticket.', 'If only yours is slow, close SAP, restart the computer and try again.'],
+      'SAP does not print'    => ['Print a page from another program, for example Word. If that fails too, the printer is the problem and not SAP.', 'In SAP, open the print preview. If it looks right, check which printer is chosen.', 'Send us a ticket with the name of the printer and the document number.'],
     },
     'Ask IT for help'              => {
-      'What to write in a ticket'                     => ['Say what you were doing, for example "adding a sales order".', 'Add a screenshot of the whole window. On Windows press Windows + Shift + S, then paste it into the email with Ctrl + V.', 'Add the document number and the company.', 'Say whether you can still work.'],
+      'What to write in a ticket' => ['Say what you were doing, for example "adding a sales order".', 'Add a screenshot of the whole window. On Windows press Windows + Shift + S, then paste it into the email with Ctrl + V.', 'Add the document number and the company.', 'Say whether you can still work.'],
     },
   }.each do |category_title, pages|
     category = KnowledgeBase::Category.create!(
