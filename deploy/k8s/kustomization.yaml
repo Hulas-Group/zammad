@@ -24,6 +24,14 @@ configMapGenerator:
       - addon/hulas_dashboard_controller_policy.rb
       - addon/hulas_ticket_rules_controller.rb
       - addon/hulas_ticket_rules_controller_policy.rb
+      - addon/hulas_vendor.rb
+      - addon/hulas_vendor_messages.rb
+      - addon/hulas_handover_controller.rb
+      - addon/hulas_handover_controller_policy.rb
+      - addon/hulas_vendor_tickets_controller.rb
+      - addon/hulas_vendor_tickets_controller_policy.rb
+      - addon/hulas_vendors_controller.rb
+      - addon/hulas_vendors_controller_policy.rb
       - addon/hulas_routes.rb
       - addon/hulas_initializer.rb
       - addon/hulas_auto_assign.rb

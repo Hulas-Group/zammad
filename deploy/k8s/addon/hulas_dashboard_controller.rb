@@ -1,4 +1,4 @@
-# Copyright (C) 2012-2026 Zammad Foundation, https://zammad-foundation.org/
+# Copyright (C) 2012-2027 Zammad Foundation, https://zammad-foundation.org/
 
 class HulasDashboardController < ApplicationController
   prepend_before_action :authenticate_and_authorize!
@@ -26,6 +26,7 @@ class HulasDashboardController < ApplicationController
         topics:   by_field('help_topic', range),
         areas:    by_field('sap_area', range),
         team:     team(range),
+        vendors:  HulasVendorStats.numbers(tickets, range),
         list:     list,
       }
     end

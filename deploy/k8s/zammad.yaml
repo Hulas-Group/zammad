@@ -81,9 +81,17 @@ spec:
             - { name: addon, mountPath: /opt/zammad/app/policies/controllers/hulas_dashboard_controller_policy.rb, subPath: hulas_dashboard_controller_policy.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/app/controllers/hulas_ticket_rules_controller.rb, subPath: hulas_ticket_rules_controller.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/app/policies/controllers/hulas_ticket_rules_controller_policy.rb, subPath: hulas_ticket_rules_controller_policy.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/app/controllers/concerns/hulas_vendor_messages.rb, subPath: hulas_vendor_messages.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/app/controllers/hulas_handover_controller.rb, subPath: hulas_handover_controller.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/app/policies/controllers/hulas_handover_controller_policy.rb, subPath: hulas_handover_controller_policy.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/app/controllers/hulas_vendor_tickets_controller.rb, subPath: hulas_vendor_tickets_controller.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/app/policies/controllers/hulas_vendor_tickets_controller_policy.rb, subPath: hulas_vendor_tickets_controller_policy.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/app/controllers/hulas_vendors_controller.rb, subPath: hulas_vendors_controller.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/app/policies/controllers/hulas_vendors_controller_policy.rb, subPath: hulas_vendors_controller_policy.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/config/routes/hulas.rb, subPath: hulas_routes.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/config/initializers/hulas.rb, subPath: hulas_initializer.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_auto_assign.rb, subPath: hulas_auto_assign.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_vendor.rb, subPath: hulas_vendor.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_mail.rb, subPath: hulas_mail.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_reports.rb, subPath: hulas_reports.rb, readOnly: true }
         - name: websocket
@@ -158,6 +166,7 @@ spec:
             - { name: backups, mountPath: /var/tmp/zammad, readOnly: true }
             # Tickets from emails are created here, and emails are sent from here.
             - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_auto_assign.rb, subPath: hulas_auto_assign.rb, readOnly: true }
+            - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_vendor.rb, subPath: hulas_vendor.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_mail.rb, subPath: hulas_mail.rb, readOnly: true }
             - { name: addon, mountPath: /opt/zammad/config/initializers/hulas_reports.rb, subPath: hulas_reports.rb, readOnly: true }
       volumes:
